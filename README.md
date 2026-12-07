@@ -52,6 +52,41 @@ not a token Stackd prints.
 A brand is listed only when its token has live DEX liquidity, so every reward on
 the list can be paid.
 
+## Stackd on Base
+
+Stackd can also pay cashback on Base, in tokenized stocks issued by Coinbase
+(B20 tokens). When Base payouts are enabled on the API, the submit page offers a
+choice between Solana and Base.
+
+| Brand | Token on Base | Cashback |
+| --- | --- | --- |
+| Amazon | `AMZNc` | 2% |
+| Apple | `AAPLc` | 1% |
+
+- **One transfer per receipt.** Each payout carries a memo derived from the
+  receipt, so Stackd can match it to its receipt onchain without revealing the
+  purchase.
+- **Price guard.** The payout is priced from the Chainlink feed and from the
+  underlying share price times the token's multiplier, and is refused when the
+  two disagree.
+- **Builder attribution.** Every payout carries an ERC-8021 Builder Code.
+- **One payout per receipt across both chains,** with a separate daily payout
+  cap for Base.
+- Base payouts are not offered to US persons.
+
+Stackd is an independent project. It is not affiliated with, endorsed by or
+sponsored by Base or Coinbase.
+
+### Changelog: Base Stocks Maxxing Season
+
+Built for Base's Stocks Maxxing Season, from 25 November 2026.
+
+| Date | Commit | Change |
+| --- | --- | --- |
+| 2026-11-25 | [`f528132`](https://github.com/noobshole/stackd/commit/f528132) | `packages/base`: B20 payouts with a receipt memo, price guard and Builder Code attribution |
+| 2026-11-25 | [`9d3e9a3`](https://github.com/noobshole/stackd/commit/9d3e9a3) | API: Base payouts behind `BASE_NETWORK`, a Base daily cap, one payout per receipt across both chains |
+| 2026-11-26 | [`4b53064`](https://github.com/noobshole/stackd/commit/4b53064) | Web: Solana / Base switch on the submit page, Base wallet connect, Basescan results |
+
 ## Features
 
 - **AI verification.** Claude extracts structured receipt data through a
@@ -71,8 +106,6 @@ the list can be paid.
 - **Stock-aware.** Payouts send only stock the treasury already holds. While a
   brand restocks, its receipts still verify and show what they would earn, and
   demand is counted per brand as anonymous totals.
-- **$STACKD bonus.** An optional bonus token launched on a Meteora Dynamic
-  Bonding Curve.
 
 ## Architecture
 
@@ -84,7 +117,9 @@ flowchart LR
   API --> DNS["DNS<br/>brand DKIM keys"]
   API --> DB[("PostgreSQL")]
   API --> RPC["Solana<br/>Helius RPC"]
+  API --> BaseRPC["Base<br/>B20 transfers"]
   RPC --> Wallet(["User wallet"])
+  BaseRPC --> Wallet
 ```
 
 | Path | Description |
@@ -92,11 +127,12 @@ flowchart LR
 | `apps/web` | Next.js 15 frontend (App Router) |
 | `apps/api` | Express API for receipt verification and payouts |
 | `apps/api/db` | PostgreSQL schema migrations |
-| `packages/solana` | Shared Solana logic: brands, Token-2022, pricing, rewards, DBC |
-| `scripts` | Token launch and operations tooling |
+| `packages/solana` | Shared Solana logic: brands, Token-2022, pricing, rewards |
+| `packages/base` | Base payouts: B20 transfers, receipt memos, price guard, attribution |
+| `scripts` | Operations tooling: devnet setup, key generation, readiness checks |
 
-The repository is an npm workspace. `packages/solana` ships as TypeScript and is
-compiled by Next.js through `transpilePackages`.
+The repository is an npm workspace. `packages/solana` and `packages/base` ship as
+TypeScript and are compiled by Next.js through `transpilePackages`.
 
 ## Tech stack
 
@@ -105,7 +141,7 @@ compiled by Next.js through `transpilePackages`.
 | Frontend | Next.js 15, React 19, Tailwind CSS, Solana Wallet Adapter |
 | Backend | Node.js, Express |
 | AI | Claude, via the Anthropic API or OpenRouter |
-| Blockchain | Solana, Token-2022, Meteora Dynamic Bonding Curve |
+| Blockchain | Solana, Token-2022; Base, B20, viem |
 | Data | PostgreSQL (Supabase) |
 | Pricing | Jupiter Price API, ECB reference rates |
 | Hosting | Vercel (web, and the API as a Vercel Function) |
@@ -166,24 +202,6 @@ sends every payout through the inverse conversion, so the amount a user is shown
 is the amount they receive. The logic lives in
 [`packages/solana/src/scaled-amount.ts`](packages/solana/src/scaled-amount.ts).
 
-### $STACKD
-
-$STACKD is an optional bonus paid alongside the core reward, launched on a
-Meteora Dynamic Bonding Curve.
-
-| Allocation | Share |
-| --- | --- |
-| Bonding curve | 65% |
-| DAMM v2 liquidity at graduation | 20% |
-| Team, released after migration | 15% |
-
-- Fixed supply of 1,000,000,000. Mint authority is immutable from genesis, so no
-  further tokens can ever be minted.
-- USDC quote, with a fixed 1% trading fee. The curve graduates to Meteora
-  DAMM v2 at 750 USDC.
-- The core reward never depends on $STACKD. If the bonus is unavailable, the
-  share payout proceeds unchanged.
-
 ## Security
 
 - Signing keys are held server-side and never reach the browser.
@@ -199,9 +217,9 @@ this repository rather than opening a public issue.
 
 ## Disclaimer
 
-Tokenized equities are issued by Backed Finance and Backpack Securities. Stackd is
-not a broker-dealer and does not provide investment advice. Tokenized equities
-carry risk, including loss of principal.
+Tokenized equities are issued by Backed Finance and Backpack Securities on Solana,
+and by Coinbase on Base. Stackd is not a broker-dealer and does not provide
+investment advice. Tokenized equities carry risk, including loss of principal.
 
 ## License
 
