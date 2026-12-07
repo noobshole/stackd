@@ -738,14 +738,7 @@ function shareOnXUrl(result: VerifyResponse, shares: number | null): string {
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(site)}`;
 }
 
-/**
- * Landed payouts.
- *
- * Both legs confirmed shows two rows. A held or paused bonus shows one row plus
- * a quiet note — deliberately not an error: the bonus starts from a wallet's
- * second receipt, a refilling vault is a normal operating state, and either way
- * the user got paid the thing they came for.
- */
+/** The landed payout, linked to the chain's explorer. */
 function Claimed({ claim }: { claim: ConfirmResponse }) {
   const chain = claim.chain ?? 'solana';
   const href = claim.xstock.explorer ?? claim.xstock.solscan;
@@ -761,23 +754,7 @@ function Claimed({ claim }: { claim: ConfirmResponse }) {
           href={href}
           explorer={explorerName(chain)}
         />
-        {claim.bonus && (
-          <PayoutRow label="STACKD bonus" href={claim.bonus.solscan} explorer="Solscan" />
-        )}
       </ul>
-
-      {claim.bonusFirstClaim ? (
-        <p className="mt-3 rounded-lg bg-sunken px-3 py-2 text-2xs leading-relaxed text-ink-muted">
-          Your $STACKD bonus starts from your next receipt. Your {claim.xstock.ticker} is on its
-          way.
-        </p>
-      ) : (
-        claim.bonusPaused && (
-          <p className="mt-3 rounded-lg bg-sunken px-3 py-2 text-2xs leading-relaxed text-ink-muted">
-            Bonus paused — vault refilling. Your {claim.xstock.ticker} is on its way.
-          </p>
-        )
-      )}
     </div>
   );
 }

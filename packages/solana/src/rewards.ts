@@ -1,14 +1,6 @@
 /**
- * Dual-leg reward engine.
- *
- *   Leg 1 — xStock (Token-2022, scaled-UI multiplier). Always attempted.
- *   Leg 2 — STACKD bonus (legacy SPL, no multiplier). Best effort; a paused
- *           vault returns null and is NOT an error.
- *
- * The two legs are deliberately separate code paths. They use different token
- * programs, and the moment you share a "generic transfer" helper between them
- * someone passes TOKEN_PROGRAM_ID to an xStock ATA derivation and the payout
- * lands at an address the user's wallet never reads.
+ * Reward engine: pays a verified receipt in the brand's xStock (Token-2022,
+ * scaled-UI multiplier).
  *
  * All Token-2022 amount handling routes through resolveMultiplier/toRawAmount
  * in scaled-amount.ts. Do not recompute raw amounts here.
@@ -26,7 +18,6 @@ import {
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   TOKEN_2022_PROGRAM_ID,
-  TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountInstruction,
   createTransferCheckedInstruction,
   getAccount,
@@ -37,12 +28,6 @@ import { brandForMint } from './brands';
 import { fetchXStockPrices, payoutPriceUsd } from './prices';
 import { fetchScaledUiAmountState, toRawAmount } from './scaled-amount';
 import { getConnection, getTreasuryKeypair } from './treasury';
-import { getDbcQuotePrice } from './dbc';
-import {
-  getStackdConfig,
-  getVaultBalance,
-  type StackdConfig,
-} from './stackd';
 import { defaultReceiptStore, type ReceiptStore } from './receipt-store';
 
 /** Priority fee, per the project spec. */
@@ -480,238 +465,6 @@ export async function submitToken2022Transfer(args: {
       decimals,
       [],
       TOKEN_2022_PROGRAM_ID,
-    ),
-  );
-
-  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
-
-  const message = new TransactionMessage({
-    payerKey: treasury.publicKey,
-    recentBlockhash: blockhash,
-    instructions,
-  }).compileToV0Message();
-
-  const tx = new VersionedTransaction(message);
-  tx.sign([treasury]);
-
-  return sendAndConfirm(connection, tx, blockhash, lastValidBlockHeight);
-}
-
-// ---------------------------------------------------------------------------
-// Leg 2 — STACKD bonus (legacy SPL). Optional by design.
-// ---------------------------------------------------------------------------
-
-export interface SendStackdBonusParams {
-  recipientWallet: string;
-  spendUsd: number;
-  /** Fractional rate, e.g. 0.02 for 2%. Note: NOT a percentage like pctBack. */
-  bonusRate: number;
-  receiptId: string;
-}
-
-export interface StackdBonusDeps {
-  store: ReceiptStore;
-  connection: Connection;
-  treasury: Keypair;
-  config: StackdConfig | null;
-  quotePrice: typeof getDbcQuotePrice;
-  vaultBalance: typeof getVaultBalance;
-  submit: typeof submitLegacyTransfer;
-  /** Optional daily cap, shared with the xStock leg. Absent means uncapped. */
-  budget: PayoutBudget | null;
-  /** New-account rent, reserved against the cap before sending. */
-  openingCostUsd: OpeningCost;
-}
-
-function bonusDeps(overrides?: Partial<StackdBonusDeps>): StackdBonusDeps {
-  const offline = Boolean(overrides?.submit);
-  const connection = overrides?.connection ?? (offline ? (null as never) : getConnection());
-  const treasury = overrides?.treasury ?? (offline ? (null as never) : getTreasuryKeypair());
-  return {
-    store: overrides?.store ?? defaultReceiptStore,
-    connection,
-    treasury,
-    config: overrides?.config !== undefined ? overrides.config : getStackdConfig(),
-    quotePrice: overrides?.quotePrice ?? getDbcQuotePrice,
-    vaultBalance: overrides?.vaultBalance ?? getVaultBalance,
-    submit: overrides?.submit ?? submitLegacyTransfer,
-    budget: overrides?.budget ?? null,
-    openingCostUsd:
-      overrides?.openingCostUsd ??
-      (offline
-        ? async () => 0
-        : (recipient, mint) =>
-            accountOpeningCostUsd({
-              connection,
-              treasury: treasury.publicKey,
-              recipient,
-              mint,
-              programId: TOKEN_PROGRAM_ID,
-            })),
-  };
-}
-
-/**
- * Pay the STACKD bonus leg.
- *
- * Returns null — not an error — when the vault is low or unconfigured. Callers
- * must treat null as an expected outcome and still report the xStock payout as
- * a success.
- */
-export async function sendStackdBonus(
-  params: SendStackdBonusParams,
-  overrides?: Partial<StackdBonusDeps>,
-): Promise<string | null> {
-  const deps = bonusDeps(overrides);
-  const { receiptId, recipientWallet, spendUsd, bonusRate } = params;
-
-  // 1. Idempotency.
-  const existing = await deps.store.get(receiptId);
-  if (!existing) throw new RewardError(`No receipt found with id ${receiptId}`);
-  if (existing.bonusTxSignature) return existing.bonusTxSignature;
-
-  if (!deps.config) {
-    console.warn('STACKD bonus vault low, pausing bonus leg (no STACKD_MINT configured)');
-    return null;
-  }
-
-  const claimed = await deps.store.claimLeg(receiptId, 'bonus');
-  if (!claimed) {
-    const current = await deps.store.get(receiptId);
-    return current?.bonusTxSignature ?? null;
-  }
-
-  // Rent reserved by this call, so a failed send can give it back.
-  let reservedUsd = 0;
-
-  try {
-    // 2-4. Size the bonus. bonusRate is fractional, so no /100 here.
-    const bonusUsd = spendUsd * bonusRate;
-    // null means the curve could not be quoted (pool unset, RPC down, not yet
-    // launched). Never substitute a guess — pause instead.
-    // Pass the connection: left to default, the quote reads mainnet even when
-    // the payout is running on devnet.
-    const price = await deps.quotePrice(deps.connection);
-    if (price == null || !Number.isFinite(price) || price <= 0) {
-      console.warn('STACKD bonus vault low, pausing bonus leg (no usable price)');
-      await deps.store.releaseLeg(receiptId, 'bonus');
-      return null;
-    }
-    const bonusAmount = bonusUsd / price;
-
-    // 5. Vault check — before any transaction is built.
-    const balance = await deps.vaultBalance(
-      deps.connection,
-      deps.treasury.publicKey,
-      deps.config,
-    );
-    if (balance < deps.config.minVaultBalance || balance < bonusAmount) {
-      console.warn('STACKD bonus vault low, pausing bonus leg');
-      await deps.store.releaseLeg(receiptId, 'bonus');
-      return null;
-    }
-
-    // 6-7. Legacy SPL transfer.
-    const rawAmount = BigInt(Math.round(bonusAmount * 10 ** deps.config.decimals));
-    if (rawAmount <= BigInt(0)) {
-      await deps.store.releaseLeg(receiptId, 'bonus');
-      return null;
-    }
-
-    // A new $STACKD account's rent counts against the daily cap, as on the
-    // xStock leg. When the cap cannot cover it, the bonus pauses like any
-    // other shortfall. (The bonus tokens themselves come from the vault,
-    // which has its own floor in minVaultBalance.)
-    if (deps.budget) {
-      const openingUsd = await deps.openingCostUsd(new PublicKey(recipientWallet), deps.config.mint);
-      if (openingUsd > 0) {
-        if (!(await deps.budget.reserve(openingUsd))) {
-          console.warn("STACKD bonus paused: today's payout budget cannot cover a new $STACKD account");
-          await deps.store.releaseLeg(receiptId, 'bonus');
-          return null;
-        }
-        reservedUsd = openingUsd;
-      }
-    }
-
-    const signature = await deps.submit({
-      connection: deps.connection,
-      treasury: deps.treasury,
-      mint: deps.config.mint,
-      recipient: new PublicKey(recipientWallet),
-      rawAmount,
-      decimals: deps.config.decimals,
-    });
-
-    await deps.store.recordPayout(receiptId, 'bonus', signature);
-    return signature;
-  } catch (error) {
-    // Sent but unconfirmed: keep the claim and the reserved rent, so a retry
-    // can neither pay the bonus twice nor overspend.
-    if (!(error instanceof PayoutUnconfirmedError)) {
-      if (reservedUsd > 0 && deps.budget) await deps.budget.release(reservedUsd);
-      await deps.store.releaseLeg(receiptId, 'bonus');
-    }
-    // The bonus is best-effort: never let it fail the xStock payout.
-    console.warn('STACKD bonus leg failed, continuing without it:', error);
-    return null;
-  }
-}
-
-/**
- * Legacy SPL transfer. No scaled-UI multiplier, no Token-2022 extensions.
- *
- * Kept separate from {@link submitToken2022Transfer} on purpose — see the note
- * at the top of this file.
- */
-export async function submitLegacyTransfer(args: {
-  connection: Connection;
-  treasury: Keypair;
-  mint: PublicKey;
-  recipient: PublicKey;
-  rawAmount: bigint;
-  decimals: number;
-}): Promise<string> {
-  const { connection, treasury, mint, recipient, rawAmount, decimals } = args;
-
-  const source = getAssociatedTokenAddressSync(mint, treasury.publicKey, false, TOKEN_PROGRAM_ID);
-  const destination = getAssociatedTokenAddressSync(mint, recipient, false, TOKEN_PROGRAM_ID);
-
-  const instructions = [
-    ComputeBudgetProgram.setComputeUnitPrice({
-      microLamports: COMPUTE_UNIT_PRICE_MICROLAMPORTS,
-    }),
-  ];
-
-  let destinationExists = true;
-  try {
-    await getAccount(connection, destination, 'confirmed', TOKEN_PROGRAM_ID);
-  } catch {
-    destinationExists = false;
-  }
-
-  if (!destinationExists) {
-    instructions.push(
-      createAssociatedTokenAccountInstruction(
-        treasury.publicKey,
-        destination,
-        recipient,
-        mint,
-        TOKEN_PROGRAM_ID,
-      ),
-    );
-  }
-
-  instructions.push(
-    createTransferCheckedInstruction(
-      source,
-      mint,
-      destination,
-      treasury.publicKey,
-      rawAmount,
-      decimals,
-      [],
-      TOKEN_PROGRAM_ID,
     ),
   );
 

@@ -17,8 +17,8 @@
   ],
   "//dependencies": "Pinned exactly: this package signs transfers of real assets, so upgrades are deliberate. viem 2.57.18 depends on ox 0.14.65, so the two stay one copy.",
   "dependencies": {
-    "ox": "0.14.65",
-    "viem": "2.57.18"
+    "ox": "0.14.67",
+    "viem": "2.58.10"
   },
   "scripts": {
     "test": "node --import tsx --test src/*.test.ts",

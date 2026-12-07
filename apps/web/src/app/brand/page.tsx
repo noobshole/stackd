@@ -135,37 +135,6 @@ export default function BrandPage() {
         </div>
       </section>
 
-      {/* --- $STACKD --- */}
-      <section className="mt-12">
-        <h2 className="text-base font-medium text-ink">$STACKD</h2>
-        <div className="mt-4 flex flex-col gap-5 sm:flex-row sm:items-start">
-          <a
-            href="/stackd-token.png"
-            download
-            className="card flex shrink-0 flex-col items-center gap-2.5 p-4 transition-shadow hover:shadow-lift"
-          >
-            {/* A plain file from /public: next/image would only add indirection. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/stackd-token.png"
-              alt="$STACKD token icon"
-              width={96}
-              height={96}
-              className="rounded-full"
-            />
-            <span className="text-xs font-medium text-primary">Token icon (PNG)</span>
-            <span className="text-2xs text-ink-muted">512px, circle-safe</span>
-          </a>
-          <p className="max-w-2xl text-sm leading-relaxed text-ink-muted">
-            The bonus token, launched on Meteora&apos;s Dynamic Bonding Curve: a fixed supply of
-            one billion, six decimals, and no mint authority, so no more can ever exist. It is a
-            bonus on top of the cashback, never the cashback itself. The icon is solid navy so it
-            holds up in dark-mode wallets, with the mark kept inside the circle wallets crop to.
-            The mint address is published here at launch.
-          </p>
-        </div>
-      </section>
-
       {/* --- Rules --- */}
       <section className="mt-12">
         <h2 className="text-base font-medium text-ink">Using the brand</h2>

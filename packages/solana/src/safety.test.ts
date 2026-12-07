@@ -107,46 +107,6 @@ describe('test_duplicate_receipts', () => {
 
 // ---------------------------------------------------------------------------
 
-// The $STACKD bonus is held on a wallet's first paid receipt: its token-account
-// rent would cost more than the reward on a small one.
-describe('test_bonus_first_claim', () => {
-  it('treats a wallet whose only payout is this receipt as a first claim', async () => {
-    const store = new InMemoryReceiptStore();
-    await store.create(receipt('r1', ALICE, { fingerprint: 'fp-A' }));
-    await store.recordPayout('r1', 'xstock', 'sig-1');
-    // The xStock leg has already landed when the bonus decision is made.
-    assert.equal(await store.hasPriorPayout(ALICE, 'r1'), false);
-  });
-
-  it('pays from the second paid receipt', async () => {
-    const store = new InMemoryReceiptStore();
-    await store.create(receipt('r1', ALICE, { fingerprint: 'fp-A' }));
-    await store.create(receipt('r2', ALICE, { fingerprint: 'fp-B' }));
-    await store.recordPayout('r1', 'xstock', 'sig-1');
-    await store.recordPayout('r2', 'xstock', 'sig-2');
-    assert.equal(await store.hasPriorPayout(ALICE, 'r2'), true);
-  });
-
-  it('does not count a receipt that was verified but never paid', async () => {
-    const store = new InMemoryReceiptStore();
-    await store.create(receipt('r1', ALICE, { fingerprint: 'fp-A' }));
-    await store.create(receipt('r2', ALICE, { fingerprint: 'fp-B' }));
-    await store.recordPayout('r2', 'xstock', 'sig-2');
-    assert.equal(await store.hasPriorPayout(ALICE, 'r2'), false);
-  });
-
-  it("does not count another wallet's payouts", async () => {
-    const store = new InMemoryReceiptStore();
-    await store.create(receipt('r1', MALLORY, { fingerprint: 'fp-A' }));
-    await store.create(receipt('r2', ALICE, { fingerprint: 'fp-B' }));
-    await store.recordPayout('r1', 'xstock', 'sig-1');
-    await store.recordPayout('r2', 'xstock', 'sig-2');
-    assert.equal(await store.hasPriorPayout(ALICE, 'r2'), false);
-  });
-});
-
-// ---------------------------------------------------------------------------
-
 function fakeBudget(capUsd: number) {
   let used = 0;
   const log: string[] = [];

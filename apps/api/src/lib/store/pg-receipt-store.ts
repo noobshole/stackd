@@ -46,7 +46,6 @@ interface Row {
   status: ReceiptRecord['status'];
   tx_signature: string | null;
   pending_tx_hash: string | null;
-  bonus_tx_signature: string | null;
   created_at: Date;
   confirmed_at: Date | null;
   image_sha256: string | null;
@@ -76,7 +75,6 @@ function toRecord(r: Row): ReceiptRecord {
     status: r.status,
     txSignature: r.tx_signature,
     pendingTxHash: r.pending_tx_hash,
-    bonusTxSignature: r.bonus_tx_signature,
     createdAt: r.created_at,
     confirmedAt: r.confirmed_at,
     imageSha256: r.image_sha256 ?? undefined,
@@ -181,16 +179,13 @@ export class PgReceiptStore implements ReceiptStore {
     }
   }
 
-  async claimLeg(receiptId: string, leg: PayoutLeg): Promise<boolean> {
-    const sql =
-      leg === 'xstock'
-        ? `update stackd.receipts set xstock_in_flight = true
-            where id = $1 and tx_signature is null and not xstock_in_flight
-            returning id`
-        : `update stackd.receipts set bonus_in_flight = true
-            where id = $1 and bonus_tx_signature is null and not bonus_in_flight
-            returning id`;
-    const { rowCount } = await getPool().query(sql, [receiptId]);
+  async claimLeg(receiptId: string, _leg: PayoutLeg): Promise<boolean> {
+    const { rowCount } = await getPool().query(
+      `update stackd.receipts set xstock_in_flight = true
+        where id = $1 and tx_signature is null and not xstock_in_flight
+        returning id`,
+      [receiptId],
+    );
     if (rowCount) return true;
 
     // Lost the race, already paid, or missing — only the last is an error.
@@ -198,12 +193,11 @@ export class PgReceiptStore implements ReceiptStore {
     return false;
   }
 
-  async releaseLeg(receiptId: string, leg: PayoutLeg): Promise<void> {
-    const sql =
-      leg === 'xstock'
-        ? 'update stackd.receipts set xstock_in_flight = false, pending_tx_hash = null where id = $1'
-        : 'update stackd.receipts set bonus_in_flight = false where id = $1';
-    await getPool().query(sql, [receiptId]);
+  async releaseLeg(receiptId: string, _leg: PayoutLeg): Promise<void> {
+    await getPool().query(
+      'update stackd.receipts set xstock_in_flight = false, pending_tx_hash = null where id = $1',
+      [receiptId],
+    );
   }
 
   /** Only while a claim is held, so a caller that lost its claim cannot overwrite the hash. */
@@ -216,17 +210,14 @@ export class PgReceiptStore implements ReceiptStore {
     if (!rowCount) throw new ReceiptNotFoundError(receiptId);
   }
 
-  async recordPayout(receiptId: string, leg: PayoutLeg, signature: string): Promise<void> {
-    const sql =
-      leg === 'xstock'
-        ? `update stackd.receipts
-              set tx_signature = $2, xstock_in_flight = false, pending_tx_hash = null,
-                  status = 'confirmed', confirmed_at = now()
-            where id = $1`
-        : `update stackd.receipts
-              set bonus_tx_signature = $2, bonus_in_flight = false
-            where id = $1`;
-    const { rowCount } = await getPool().query(sql, [receiptId, signature]);
+  async recordPayout(receiptId: string, _leg: PayoutLeg, signature: string): Promise<void> {
+    const { rowCount } = await getPool().query(
+      `update stackd.receipts
+          set tx_signature = $2, xstock_in_flight = false, pending_tx_hash = null,
+              status = 'confirmed', confirmed_at = now()
+        where id = $1`,
+      [receiptId, signature],
+    );
     if (!rowCount) throw new ReceiptNotFoundError(receiptId);
   }
 
@@ -235,16 +226,5 @@ export class PgReceiptStore implements ReceiptStore {
       receiptId,
       xstockAmount,
     ]);
-  }
-
-  /** Cluster-scoped: a devnet test payout never counts toward mainnet. */
-  async hasPriorPayout(walletAddress: string, exceptReceiptId: string): Promise<boolean> {
-    const { rows } = await getPool().query<{ paid: boolean }>(
-      `select exists (select 1 from stackd.receipts
-                       where cluster = $1 and wallet_address = $2
-                         and id <> $3 and tx_signature is not null) as paid`,
-      [this.cluster, walletAddress, exceptReceiptId],
-    );
-    return rows[0].paid;
   }
 }

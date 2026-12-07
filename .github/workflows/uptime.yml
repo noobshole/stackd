@@ -20,12 +20,11 @@ jobs:
           curl --fail --silent --show-error --retry 3 --retry-delay 20 --max-time 30
           https://stackd-hltq.vercel.app/health/ready
 
-      - name: Web app and token metadata
+      - name: Web app
         run: |
           for url in \
             https://usestackd.vercel.app \
-            https://stackd-web-eosin.vercel.app \
-            https://stackd-web-eosin.vercel.app/token.json; do
+            https://stackd-web-eosin.vercel.app; do
             curl --fail --silent --show-error --retry 3 --retry-delay 20 --max-time 30 -o /dev/null "$url"
             echo "ok  $url"
           done

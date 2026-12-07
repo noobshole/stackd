@@ -15,18 +15,11 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import { PublicKey, type Connection } from '@solana/web3.js';
-import { getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { ALL_MINTS, fetchXStockBalances, fetchXStockPrices } from '@stackd/solana';
 import {
-  USDC_MINT,
   getCluster,
   getConnection,
-  getDbcClient,
-  getDbcQuotePrice,
-  getGraduationProgress,
-  getStackdConfig,
   getTreasuryKeypair,
-  getVaultBalance,
 } from '@stackd/solana/server';
 import { positiveNumberEnv } from '../lib/receipt-checks.js';
 import { getDemand } from '../lib/store/demand.js';
@@ -68,16 +61,6 @@ async function section<T>(read: () => Promise<T>): Promise<Section<T>> {
   }
 }
 
-async function usdcBalance(connection: Connection, owner: PublicKey, mint: string) {
-  const ata = getAssociatedTokenAddressSync(new PublicKey(mint), owner, true);
-  const info = await connection.getTokenAccountBalance(ata).catch(() => null);
-  return {
-    mint,
-    account: ata.toBase58(),
-    balance: info ? Number(info.value.amount) / 10 ** info.value.decimals : 0,
-  };
-}
-
 export const healthTreasuryRouter = Router();
 
 healthTreasuryRouter.get('/health/treasury', async (req: Request, res: Response) => {
@@ -102,13 +85,9 @@ healthTreasuryRouter.get('/health/treasury', async (req: Request, res: Response)
   }
 
   const warnings: string[] = [];
-  const stackdConfig = getStackdConfig();
-  const poolAddress = process.env.DBC_POOL_ADDRESS?.trim() || null;
 
-  const [sol, usdc, xstocks, stackdPrice, dbc] = await Promise.all([
+  const [sol, xstocks] = await Promise.all([
     section(async () => (await connection.getBalance(treasury)) / 1e9),
-
-    section(() => usdcBalance(connection, treasury, USDC_MINT[cluster])),
 
     section(async () => {
       const [balances, prices] = await Promise.all([
@@ -130,52 +109,13 @@ healthTreasuryRouter.get('/health/treasury', async (req: Request, res: Response)
         };
       });
     }),
-
-    section(() => getDbcQuotePrice(connection)),
-
-    section(async () => {
-      if (!poolAddress) return null;
-      const state = await getDbcClient(connection).state.getPool(new PublicKey(poolAddress));
-      return {
-        pool: poolAddress,
-        progressPct: await getGraduationProgress(connection, poolAddress),
-        migrated: Boolean(state?.poolState.isMigrated),
-      };
-    }),
   ]);
 
-  const priceUsd = typeof stackdPrice === 'number' ? stackdPrice : null;
   const guards = getGuards();
   const payoutBudget = await section(() => guards.budget.status());
   // Receipts verified for a paused brand: the demand a restock would meet.
   const pausedDemand = await section(() => getDemand().totals());
 
-  const stackdVault = await section(async () => {
-    if (!stackdConfig) return null;
-    const balance = await getVaultBalance(connection, treasury, stackdConfig);
-    return {
-      mint: stackdConfig.mint.toBase58(),
-      // The bonus leg pays from the treasury's own STACKD account.
-      owner: treasury.toBase58(),
-      balance,
-      minBalance: stackdConfig.minVaultBalance,
-      bonusPaused: balance < stackdConfig.minVaultBalance || priceUsd == null,
-      valueUsd: priceUsd != null ? Math.round(balance * priceUsd * 100) / 100 : null,
-    };
-  });
-
-  if (!stackdConfig) warnings.push('STACKD_MINT is not set: the bonus leg is disabled.');
-  if (!poolAddress) warnings.push('DBC_POOL_ADDRESS is not set: no $STACKD price.');
-  if (poolAddress && priceUsd == null) {
-    warnings.push('No $STACKD price from the pool: the bonus leg pauses until it returns.');
-  }
-  const vaultKey = process.env.STACKD_VAULT_PUBLIC_KEY?.trim();
-  if (vaultKey && vaultKey !== treasury.toBase58()) {
-    warnings.push(
-      'STACKD_VAULT_PUBLIC_KEY differs from the treasury. dbc:claim-fees deposits there, ' +
-        'but the bonus leg pays from the treasury.',
-    );
-  }
   // Payouts send only what the treasury holds, so an empty brand is a brand
   // whose receipts /verify-receipt is refusing.
   if (Array.isArray(xstocks)) {
@@ -197,7 +137,7 @@ healthTreasuryRouter.get('/health/treasury', async (req: Request, res: Response)
     warnings.push(`Today's payout cap of $${payoutBudget.capUsd} is used up: payouts are paused.`);
   }
 
-  const sections = { sol, usdc, xstocks, stackdVault, dbc, payoutBudget, pausedDemand };
+  const sections = { sol, xstocks, payoutBudget, pausedDemand };
   const ok = Object.values(sections).every(
     (s) => s === null || typeof s !== 'object' || !('error' in s),
   );
@@ -207,10 +147,7 @@ healthTreasuryRouter.get('/health/treasury', async (req: Request, res: Response)
     cluster,
     checkedAt: new Date().toISOString(),
     treasury: { address: treasury.toBase58(), sol },
-    usdc,
     xstocks,
-    stackdVault,
-    dbc: dbc && typeof dbc === 'object' && !('error' in dbc) ? { ...dbc, priceUsd } : dbc,
     storage: guards.backend,
     payoutBudget,
     pausedDemand,

@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { parse as parseEnv } from 'dotenv';
 import { addressOfBaseKey, newBaseKey } from '@stackd/base/server';
-import { API_ENV_PATH, fail, requireConfirm, writeEnvVars } from '../dbc/_shared.js';
+import { API_ENV_PATH, fail, requireConfirm, writeEnvVars } from '../_shared.js';
 
 const mask = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 

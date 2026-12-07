@@ -4,14 +4,12 @@
  *
  *   1. Treasury keypair. Generated and written straight into apps/api/.env if
  *      TREASURY_PRIVATE_KEY is empty — the secret is never printed.
- *   2. SOL for the treasury (fees + recipient ATA rent), from the DBC payer.
+ *   2. SOL for the treasury (fees + recipient ATA rent), from the devnet funder.
  *   3. One Token-2022 stand-in per xStock. Backed and Backpack only deploy on
  *      mainnet, so each stand-in mirrors the real mint's decimals and live
  *      Scaled UI multiplier (read from mainnet), and the treasury is stocked
  *      with inventory. NFLXx's 10x multiplier makes this a real on-chain test
  *      of the raw-amount maths, not just a transfer.
- *   4. $STACKD into the treasury, which is what the bonus leg pays from.
- *   5. A little devnet USDC into the treasury, for the health check.
  *
  * Writes packages/solana/src/devnet-mints.ts.
  *
@@ -32,12 +30,10 @@ import {
 import {
   ExtensionType,
   TOKEN_2022_PROGRAM_ID,
-  TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
   createInitializeMint2Instruction,
   createInitializeScaledUiAmountConfigInstruction,
   createMintToCheckedInstruction,
-  createTransferCheckedInstruction,
   getAssociatedTokenAddressSync,
   getMint,
   getMintLen,
@@ -45,7 +41,6 @@ import {
 import bs58 from 'bs58';
 import { BRANDS } from '../../packages/solana/src/brands.js';
 import { DEVNET_MINTS } from '../../packages/solana/src/devnet-mints.js';
-import { USDC_MINT } from '../../packages/solana/src/dbc.js';
 import { fetchScaledUiAmountStates, toRawAmount } from '../../packages/solana/src/scaled-amount.js';
 import {
   banner,
@@ -55,15 +50,11 @@ import {
   requireConfirm,
   requireKeypair,
   writeEnvVars,
-} from '../dbc/_shared.js';
+} from '../_shared.js';
 
 /** Treasury targets. Topped up to these, never beyond. */
 const TREASURY_SOL = 0.5;
 const INVENTORY_SHARES = 10; // displayed shares per xStock
-const TREASURY_STACKD = 50_000_000;
-const TREASURY_USDC = 5;
-const STACKD_DECIMALS = 6;
-const USDC_DECIMALS = 6;
 
 const MINTS_FILE = path.resolve(__dirname, '../../packages/solana/src/devnet-mints.ts');
 
@@ -78,51 +69,10 @@ async function send(connection: Connection, tx: Transaction, signers: Keypair[])
   return sendAndConfirmTransaction(connection, tx, signers, { commitment: 'confirmed' });
 }
 
-/** Top up a legacy-SPL balance from the payer to `target` whole tokens. */
-async function topUpLegacy(opts: {
-  connection: Connection;
-  payer: Keypair;
-  owner: PublicKey;
-  mint: PublicKey;
-  decimals: number;
-  target: number;
-  label: string;
-}): Promise<void> {
-  const { connection, payer, owner, mint, decimals, target, label } = opts;
-  const unit = 10n ** BigInt(decimals);
-  const from = getAssociatedTokenAddressSync(mint, payer.publicKey, false, TOKEN_PROGRAM_ID);
-  const to = getAssociatedTokenAddressSync(mint, owner, true, TOKEN_PROGRAM_ID);
-
-  const have = await rawBalance(connection, to);
-  const want = BigInt(target) * unit;
-  if (have >= want) {
-    console.log(`  ${label.padEnd(14)} ok (${Number(have / unit).toLocaleString('en-US')})`);
-    return;
-  }
-
-  const need = want - have;
-  const available = await rawBalance(connection, from);
-  if (available < need) {
-    throw new Error(
-      `Payer has ${Number(available / unit)} ${label}, needs ${Number(need / unit)} to top up the treasury.`,
-    );
-  }
-
-  const tx = new Transaction().add(
-    createAssociatedTokenAccountIdempotentInstruction(payer.publicKey, to, owner, mint, TOKEN_PROGRAM_ID),
-    createTransferCheckedInstruction(from, mint, to, payer.publicKey, need, decimals, [], TOKEN_PROGRAM_ID),
-  );
-  const sig = await send(connection, tx, [payer]);
-  console.log(`  ${label.padEnd(14)} +${Number(need / unit).toLocaleString('en-US')}  ${sig.slice(0, 16)}…`);
-}
-
 async function main(): Promise<void> {
   const devnet = getConnection('devnet');
   const mainnet = getConnection('mainnet'); // read-only: real decimals and multipliers
-  const payer = requireKeypair('DBC_PAYER_PRIVATE_KEY', 'devnet funder for the setup');
-
-  const stackdMint = process.env.STACKD_MINT?.trim();
-  if (!stackdMint) throw new Error('STACKD_MINT is not set. Run dbc:launch first.');
+  const payer = requireKeypair('DEVNET_FUNDER_PRIVATE_KEY', 'devnet funder for the setup');
 
   const hasTreasury = Boolean(process.env.TREASURY_PRIVATE_KEY?.trim());
   const existingTreasury = hasTreasury ? loadKeypair('TREASURY_PRIVATE_KEY') : null;
@@ -144,7 +94,7 @@ async function main(): Promise<void> {
     'payer': payer.publicKey.toBase58(),
     'treasury': existingTreasury?.publicKey.toBase58() ?? '(will be generated into .env)',
     'stand-ins': real.map((r) => `${r.brand.ticker}×${r.multiplier}`).join(' '),
-    'targets': `${TREASURY_SOL} SOL, ${INVENTORY_SHARES} shares each, ${TREASURY_STACKD.toLocaleString('en-US')} STACKD, ${TREASURY_USDC} USDC`,
+    'targets': `${TREASURY_SOL} SOL, ${INVENTORY_SHARES} shares each`,
   });
 
   if (!requireConfirm('--execute')) return;
@@ -246,7 +196,6 @@ async function main(): Promise<void> {
     console.log(`  ${brand.ticker.padEnd(14)} ${mintKey.toBase58()}  ×${multiplier}`);
   }
 
-  // Written before the token top-ups, so a later failure keeps the mints.
   const body = BRANDS.map((b) => `  ${b.ticker}: '${mints[b.ticker]}',`).join('\n');
   const source = fs.readFileSync(MINTS_FILE, 'utf8');
   fs.writeFileSync(
@@ -257,26 +206,6 @@ async function main(): Promise<void> {
     ),
   );
   console.log(`  wrote          packages/solana/src/devnet-mints.ts`);
-
-  // --- 4-5. STACKD and USDC --------------------------------------------------
-  await topUpLegacy({
-    connection: devnet,
-    payer,
-    owner: treasury.publicKey,
-    mint: new PublicKey(stackdMint),
-    decimals: STACKD_DECIMALS,
-    target: TREASURY_STACKD,
-    label: 'STACKD',
-  });
-  await topUpLegacy({
-    connection: devnet,
-    payer,
-    owner: treasury.publicKey,
-    mint: new PublicKey(USDC_MINT.devnet),
-    decimals: USDC_DECIMALS,
-    target: TREASURY_USDC,
-    label: 'USDC',
-  });
 
   console.log(`\n  Treasury: ${explorer(treasury.publicKey.toBase58())}\n`);
 }

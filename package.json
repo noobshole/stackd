@@ -13,15 +13,10 @@
     "start": "npm run start --workspace=@stackd/web",
     "lint": "npm run lint --workspace=@stackd/web",
     "typecheck": "npm run typecheck --workspace=@stackd/web",
-    "dbc:launch": "tsx scripts/dbc/launch.ts",
-    "dbc:claim-fees": "tsx scripts/dbc/claim-fees.ts",
-    "dbc:simulate": "tsx scripts/dbc/simulate-graduation.ts",
-    "dbc:withdraw-leftover": "tsx scripts/dbc/withdraw-leftover.ts",
     "devnet:setup": "tsx scripts/devnet/setup.ts",
     "mainnet:check": "tsx scripts/mainnet/check.ts",
     "mainnet:keys": "tsx scripts/mainnet/new-keys.ts",
     "test": "npm test --workspace=@stackd/solana --workspace=@stackd/base --workspace=@stackd/api",
-    "dbc:keygen": "tsx scripts/dbc/new-keypair.ts",
     "base:check": "tsx scripts/base/check.ts",
     "base:keys": "tsx scripts/base/new-key.ts"
   },
@@ -39,12 +34,17 @@
     "next": "15.5.29",
     "tsx": "^4.19.2"
   },
-  "//overrides": "rpc-websockets 9.3.9 (a dependency of @solana/web3.js) asks for uuid ^14, which ships as ES modules only, yet it loads uuid with require(). Vercel's Node 22 runtime refuses that and the API dies at boot. uuid 11 still ships a CommonJS build with the same v1() it calls.",
+  "//overrides": "rpc-websockets 9.3.9 (a dependency of @solana/web3.js) asks for uuid ^14, which ships as ES modules only, yet it loads uuid with require(). Vercel's Node 22 runtime refuses that and the API dies at boot. uuid 11 still ships a CommonJS build with the same v1() it calls. The ws, cross-spawn, nodemailer and fast-xml-parser pins lift transitive copies to their patched releases (ws for the Solana and Base RPC sockets, nodemailer's address parser and fast-xml-parser for receipt-email checks).",
   "overrides": {
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "rpc-websockets": {
       "uuid": "11.1.1"
-    }
+    },
+    "ws@7": "7.5.14",
+    "ws@8": "8.23.1",
+    "cross-spawn": "7.1.2",
+    "nodemailer": "10.6.4",
+    "fast-xml-parser": "5.12.1"
   }
 }

@@ -15,7 +15,7 @@ import { BASE_BRAND_NAMES } from '@/lib/base-brands';
  * rather than guessed at.
  */
 
-const UPDATED = '2026-11-26';
+const UPDATED = '2026-12-07';
 const CONTACT = 'https://github.com/noobshole/stackd/issues';
 
 export const metadata: Metadata = {
@@ -145,21 +145,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection n={5} title="The $STACKD bonus">
-        <p>
-          Some Solana payouts include a bonus in $STACKD, a token launched on Meteora&apos;s Dynamic
-          Bonding Curve with a fixed supply of one billion and no mint authority, meaning no more
-          can ever be created. It starts from your second paid receipt, not your first. The bonus
-          is optional and often paused — the reward that matters is the tokenized share, and a
-          paused bonus is normal, not a failure.
-        </p>
-        <p>
-          $STACKD is not a share, carries no claim on Stackd or on any company, and we make no
-          promise about its value.
-        </p>
-      </LegalSection>
-
-      <LegalSection n={6} title="Fair use">
+      <LegalSection n={5} title="Fair use">
         <p>Do not:</p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>submit altered, generated, duplicated or someone else&apos;s receipts;</li>
@@ -173,7 +159,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection n={7} title="Blockchain transfers are final">
+      <LegalSection n={6} title="Blockchain transfers are final">
         <p>
           Payouts are Solana or Base transactions. Once one is confirmed it cannot be reversed by
           us or by anyone else. If you give an address you do not control, or an exchange deposit address
@@ -185,7 +171,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection n={8} title="Availability">
+      <LegalSection n={7} title="Availability">
         <p>
           Stackd is an early-stage project, originally built for a hackathon. It may be
           unavailable, paused, changed or discontinued at any time, and payouts depend on the
@@ -194,7 +180,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection n={9} title="Services we rely on">
+      <LegalSection n={8} title="Services we rely on">
         <p>
           Verification uses Anthropic&apos;s Claude API. Solana reads and writes go through
           Helius, and Base ones through an RPC provider. Prices come from Jupiter and, on Base,
@@ -208,7 +194,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection n={10} title="No warranty, and limited liability">
+      <LegalSection n={9} title="No warranty, and limited liability">
         <p>
           Stackd is provided as-is and free of charge, with no warranty of any kind. To the fullest
           extent the law allows, we are not liable for lost profits, lost tokens, missed rewards,
@@ -217,7 +203,7 @@ export default function TermsPage() {
         <p>Nothing here limits liability that cannot be limited by law.</p>
       </LegalSection>
 
-      <LegalSection n={11} title="Changes and contact">
+      <LegalSection n={10} title="Changes and contact">
         <p>
           We may update these terms. The date at the top always reflects the current version, and
           continuing to use Stackd means accepting it.

@@ -1,8 +1,7 @@
 /**
  * Receipt persistence — the idempotency backbone for payouts.
  *
- * The shape mirrors the Prisma `Receipt` model from the project brief, plus
- * `bonusTxSignature` for the second (STACKD) leg.
+ * The shape mirrors the Prisma `Receipt` model from the project brief.
  *
  * Two implementations: `InMemoryReceiptStore` here (tests, local dev) and the
  * Postgres store in apps/api/src/lib/store/pg-receipt-store.ts, which the API
@@ -75,14 +74,12 @@ export interface ReceiptRecord {
    * reconcile on chain.
    */
   pendingTxHash?: string | null;
-  /** STACKD bonus signature. Null is a valid terminal state (vault paused). */
-  bonusTxSignature: string | null;
   createdAt: Date;
   confirmedAt: Date | null;
 }
 
-/** Which payout leg a claim refers to. */
-export type PayoutLeg = 'xstock' | 'bonus';
+/** Which payout leg a claim refers to. A receipt has one: the stock payout. */
+export type PayoutLeg = 'xstock';
 
 /** Which identity a duplicate matched on. */
 export type DuplicateKind = 'image' | 'fingerprint';
@@ -111,7 +108,7 @@ export interface ReceiptStore {
   create(
     receipt: Omit<
       ReceiptRecord,
-      'status' | 'txSignature' | 'bonusTxSignature' | 'createdAt' | 'confirmedAt'
+      'status' | 'txSignature' | 'createdAt' | 'confirmedAt'
     >,
   ): Promise<ReceiptRecord>;
 
@@ -134,13 +131,6 @@ export interface ReceiptStore {
 
   /** Record the resolved share quantity once pricing is known. */
   recordXStockAmount(receiptId: string, xstockAmount: number): Promise<void>;
-
-  /**
-   * Has this wallet been paid for any receipt other than `exceptReceiptId`?
-   * Paid means the xStock leg landed. Used to hold the $STACKD bonus back
-   * until a wallet's second paid receipt.
-   */
-  hasPriorPayout(walletAddress: string, exceptReceiptId: string): Promise<boolean>;
 }
 
 export class ReceiptNotFoundError extends Error {
@@ -188,7 +178,7 @@ export class InMemoryReceiptStore implements ReceiptStore {
   async create(
     receipt: Omit<
       ReceiptRecord,
-      'status' | 'txSignature' | 'bonusTxSignature' | 'createdAt' | 'confirmedAt'
+      'status' | 'txSignature' | 'createdAt' | 'confirmedAt'
     >,
   ): Promise<ReceiptRecord> {
     // Single-threaded, so check-then-insert is atomic here. Postgres relies on
@@ -203,7 +193,6 @@ export class InMemoryReceiptStore implements ReceiptStore {
       ...receipt,
       status: 'pending',
       txSignature: null,
-      bonusTxSignature: null,
       createdAt: new Date(),
       confirmedAt: null,
     };
@@ -215,8 +204,7 @@ export class InMemoryReceiptStore implements ReceiptStore {
     const row = this.rows.get(receiptId);
     if (!row) throw new ReceiptNotFoundError(receiptId);
 
-    const already = leg === 'xstock' ? row.txSignature : row.bonusTxSignature;
-    if (already) return false;
+    if (row.txSignature) return false;
 
     const key = this.key(receiptId, leg);
     if (this.inFlight.has(key)) return false;
@@ -228,7 +216,7 @@ export class InMemoryReceiptStore implements ReceiptStore {
   async releaseLeg(receiptId: string, leg: PayoutLeg): Promise<void> {
     this.inFlight.delete(this.key(receiptId, leg));
     const row = this.rows.get(receiptId);
-    if (row && leg === 'xstock') row.pendingTxHash = null;
+    if (row) row.pendingTxHash = null;
   }
 
   async recordSentTx(receiptId: string, txHash: string): Promise<void> {
@@ -241,15 +229,10 @@ export class InMemoryReceiptStore implements ReceiptStore {
     const row = this.rows.get(receiptId);
     if (!row) throw new ReceiptNotFoundError(receiptId);
 
-    if (leg === 'xstock') {
-      row.txSignature = signature;
-      row.pendingTxHash = null;
-      // The xStock leg is the payout that matters; the bonus is best-effort.
-      row.status = 'confirmed';
-      row.confirmedAt = new Date();
-    } else {
-      row.bonusTxSignature = signature;
-    }
+    row.txSignature = signature;
+    row.pendingTxHash = null;
+    row.status = 'confirmed';
+    row.confirmedAt = new Date();
 
     this.inFlight.delete(this.key(receiptId, leg));
   }
@@ -258,15 +241,6 @@ export class InMemoryReceiptStore implements ReceiptStore {
     const row = this.rows.get(receiptId);
     if (!row) throw new ReceiptNotFoundError(receiptId);
     row.xstockAmount = xstockAmount;
-  }
-
-  async hasPriorPayout(walletAddress: string, exceptReceiptId: string): Promise<boolean> {
-    for (const row of this.rows.values()) {
-      if (row.walletAddress === walletAddress && row.id !== exceptReceiptId && row.txSignature) {
-        return true;
-      }
-    }
-    return false;
   }
 
   /** Test seam. */
@@ -297,5 +271,4 @@ export const defaultReceiptStore: ReceiptStore = {
   recordSentTx: (id, hash) => activeStore.recordSentTx(id, hash),
   recordPayout: (id, leg, sig) => activeStore.recordPayout(id, leg, sig),
   recordXStockAmount: (id, amount) => activeStore.recordXStockAmount(id, amount),
-  hasPriorPayout: (wallet, exceptId) => activeStore.hasPriorPayout(wallet, exceptId),
 };

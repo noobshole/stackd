@@ -28,7 +28,7 @@ import {
   TRANSFER_SENDER_POLICY,
   WAD,
 } from '@stackd/base/server';
-import { fail } from '../dbc/_shared.js';
+import { fail } from '../_shared.js';
 
 const mask = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const ago = (s: number) => (s < 3600 ? `${Math.round(s / 60)}m` : `${(s / 3600).toFixed(1)}h`);

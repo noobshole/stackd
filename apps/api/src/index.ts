@@ -8,7 +8,6 @@ import { getBaseTreasury } from '@stackd/base/server';
 import { verifyReceiptRouter } from './routes/verify-receipt.js';
 import { confirmReceiptRouter } from './routes/confirm-receipt.js';
 import { healthTreasuryRouter } from './routes/health-treasury.js';
-import { stackdRouter } from './routes/stackd.js';
 import { claudeConfigured, RECEIPT_MODEL, VIA_OPENROUTER } from './lib/claude.js';
 import { getPool, hasDatabase } from './lib/store/db.js';
 import { getGuards, limits } from './lib/store/guards.js';
@@ -109,7 +108,6 @@ app.get('/health/ready', async (_req, res) => {
 app.use(verifyReceiptRouter);
 app.use(confirmReceiptRouter);
 app.use(healthTreasuryRouter);
-app.use(stackdRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ flagged: true, reason: 'Not found.' });

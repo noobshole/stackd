@@ -126,14 +126,6 @@ export interface ConfirmResponse {
     ticker: string;
     amount: number | null;
   };
-  /** Null when the bonus vault is paused. This is normal, not a failure. */
-  bonus: { signature: string; solscan: string } | null;
-  bonusPaused: boolean;
-  /**
-   * The bonus was held because this is the wallet's first paid receipt; it
-   * starts from the second. Optional because an older API does not send it.
-   */
-  bonusFirstClaim?: boolean;
 }
 
 /**
@@ -154,9 +146,8 @@ export class PayoutPendingError extends Error {
 /**
  * Claim a verified receipt.
  *
- * Throws only when the xStock leg failed — a paused bonus comes back as a
- * successful response with `bonus: null` — or, as PayoutPendingError, when the
- * transfer is sent but not yet confirmed.
+ * Throws when the payout failed, or, as PayoutPendingError, when the transfer
+ * is sent but not yet confirmed.
  */
 export async function confirmReceipt(receiptId: string): Promise<ConfirmResponse> {
   let res: Response;

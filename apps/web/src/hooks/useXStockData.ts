@@ -14,7 +14,6 @@ import {
   type XStockBalance,
   type XStockPrice,
 } from '@stackd/solana';
-import { fetchStackdBalance, fetchStackdState } from '@/lib/stackd';
 
 /**
  * Live Token-2022 balances for `owner`, or the connected wallet when no owner
@@ -31,34 +30,6 @@ export function useXStockBalances(owner?: PublicKey | null) {
     queryKey: ['xstock-balances', key],
     queryFn: () => fetchXStockBalances(connection, target!),
     enabled: Boolean(target),
-    staleTime: 30_000,
-  });
-}
-
-/** $STACKD price and bonding-curve progress. Does not need a wallet. */
-export function useStackdState() {
-  return useQuery({
-    queryKey: ['stackd-state'],
-    queryFn: ({ signal }) => fetchStackdState(signal),
-    staleTime: 30_000,
-    refetchInterval: 60_000,
-    // The API may not be deployed yet; the portfolio simply omits $STACKD.
-    retry: false,
-  });
-}
-
-/** STACKD held by `owner` (or the connected wallet). */
-export function useStackdBalance(owner?: PublicKey | null) {
-  const { connection } = useConnection();
-  const { publicKey } = useWallet();
-  const state = useStackdState();
-  const target = owner ?? publicKey;
-  const mint = state.data?.mint ?? null;
-
-  return useQuery({
-    queryKey: ['stackd-balance', target?.toBase58() ?? null, mint],
-    queryFn: () => fetchStackdBalance(connection, target!, new PublicKey(mint!)),
-    enabled: Boolean(target && mint),
     staleTime: 30_000,
   });
 }
