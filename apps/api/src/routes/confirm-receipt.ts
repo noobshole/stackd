@@ -32,6 +32,7 @@ import { BRAND_BY_TICKER, mintFor } from '@stackd/solana';
 import { underlyingUsd } from '../lib/base-stock.js';
 import type { PayoutChain } from '../lib/chains.js';
 import { getGuards } from '../lib/store/guards.js';
+import { baseSendLock } from '../lib/store/send-lock.js';
 import { receiptStoreFor } from '../lib/store/stores.js';
 
 export interface ConfirmResponse {
@@ -193,6 +194,9 @@ async function confirmOnBase(receipt: ReceiptRecord, res: Response): Promise<voi
         store: receiptStoreFor('base'),
         budget: getGuards().budgetFor('base'),
         fetchUnderlyingUsd: underlyingUsd,
+        // Every API instance signs from the same treasury, so they take turns:
+        // two at once would take the same nonce and one payout would fail.
+        withSendLock: baseSendLock(),
       },
     );
   } catch (error) {
