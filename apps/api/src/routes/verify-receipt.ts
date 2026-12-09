@@ -39,7 +39,7 @@ import { randomUUID } from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
 import { PublicKey } from '@solana/web3.js';
-import { baseStock, parseBaseAddress, type BaseStock } from '@stackd/base';
+import { baseStock, baseTokenLabel, getBaseNetwork, parseBaseAddress, type BaseStock } from '@stackd/base';
 import { BRANDS, type Brand } from '@stackd/solana';
 import { DuplicateReceiptError } from '@stackd/solana/server';
 import { checkBaseStock } from '../lib/base-stock.js';
@@ -475,6 +475,8 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
   }
   /** The token this receipt is paid in: the Base stock on Base, the xStock on Solana. */
   const payoutTicker = baseTarget?.ticker ?? match.brand.ticker;
+  /** What the user is told it is called: the Base Sepolia test token goes by its own symbol. */
+  const payoutLabel = baseTarget ? baseTokenLabel(baseTarget.ticker, getBaseNetwork()) : payoutTicker;
 
   // --- 7. Fingerprint: same receipt, different photo or file, any wallet --
   // Keyed on the printed total, not the converted USD: the rate refreshes
@@ -539,7 +541,7 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
     // 200 because the request itself succeeded: the pause is in the body.
     res.status(200).json(
       rejection(
-        `Payouts in ${payoutTicker} are paused while we restock. Your receipt wasn't ` +
+        `Payouts in ${payoutLabel} are paused while we restock. Your receipt wasn't ` +
           'used up — send it again once they reopen.',
         {
           ...seen,

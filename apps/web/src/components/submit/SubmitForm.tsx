@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { BRANDS, BRAND_BY_SLUG, BRAND_BY_TICKER, type Brand } from '@stackd/solana';
-import { baseStock, parseBaseAddress } from '@stackd/base/web';
+import { baseStock, baseTokenLabel, parseBaseAddress, type BaseNetwork } from '@stackd/base/web';
 import { useXStockPrices } from '@/hooks/useXStockData';
 import { useBaseNetwork } from '@/hooks/useBaseNetwork';
 import {
@@ -361,8 +361,9 @@ export function SubmitForm() {
             </h2>
             {chain === 'base' && (
               <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                On Base, Stackd pays {BASE_BRAND_NAMES} receipts in Coinbase Tokenized Stocks. Other
-                brands pay on Solana.
+                {baseNetwork === 'sepolia'
+                  ? `On the Base Sepolia test network, Stackd pays ${BASE_BRAND_NAMES} receipts in Stackd test tokens. They have no value and are not issued by Coinbase. Other brands pay on Solana.`
+                  : `On Base, Stackd pays ${BASE_BRAND_NAMES} receipts in Coinbase Tokenized Stocks. Other brands pay on Solana.`}
               </p>
             )}
             <ul className="mt-3 grid grid-cols-2 gap-2">
@@ -375,7 +376,7 @@ export function SubmitForm() {
                   <span className="min-w-0">
                     <span className="block truncate text-xs text-ink">{b.name}</span>
                     <span className="num block text-2xs text-ink-muted">
-                      {b.pctBack}% back{ticker ? ` · ${ticker}` : ''}
+                      {b.pctBack}% back{ticker ? ` · ${baseTokenLabel(ticker, baseNetwork)}` : ''}
                     </span>
                   </span>
                 </li>
@@ -422,6 +423,7 @@ export function SubmitForm() {
               <Result
                 result={result}
                 chain={resultChain}
+                baseNetwork={baseNetwork}
                 shares={shares}
                 priceKnown={price != null}
                 claim={claim}
@@ -486,6 +488,7 @@ function Verifying({ phases, phase }: { phases: string[]; phase: number }) {
 function Result({
   result,
   chain,
+  baseNetwork,
   shares,
   priceKnown,
   claim,
@@ -497,6 +500,7 @@ function Result({
 }: {
   result: VerifyResponse;
   chain: PayoutChain;
+  baseNetwork: BaseNetwork | null;
   shares: number | null;
   priceKnown: boolean;
   claim: ConfirmResponse | null;
@@ -507,6 +511,9 @@ function Result({
   onReset: () => void;
 }) {
   const brand = brandOf(result.ticker);
+  // On Base Sepolia the payout is a Stackd test token, named by its own symbol.
+  const testnet = chain === 'base' && baseNetwork === 'sepolia';
+  const token = chain === 'base' && result.ticker ? baseTokenLabel(result.ticker, baseNetwork) : result.ticker;
   const converted =
     result.currency != null && result.currency !== 'USD' && result.originalAmount != null;
 
@@ -542,7 +549,7 @@ function Result({
         <Row label={`Cashback (${result.pctBack}%)`} value={formatUsd(result.cashbackUsd)} muted />
         <div className="border-t border-line pt-2.5">
           <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-ink-muted">{result.ticker} to you</dt>
+            <dt className="text-ink-muted">{token} to you</dt>
             <dd className="text-base font-medium text-ink">
               {chain === 'base'
                 ? `${formatUsd(result.cashbackUsd)} worth`
@@ -556,8 +563,9 @@ function Result({
 
       {chain === 'base' && (
         <p className="mt-2 text-2xs leading-relaxed text-ink-subtle">
-          Paid on Base in Coinbase Tokenized Stocks. The number of shares is worked out from the
-          live price when you claim.
+          {testnet
+            ? `Paid on the Base Sepolia test network in ${token}, a Stackd test token with no value. The amount is worked out from the real stock's live price when you claim.`
+            : 'Paid on Base in Coinbase Tokenized Stocks. The number of shares is worked out from the live price when you claim.'}
         </p>
       )}
 
@@ -599,14 +607,14 @@ function Result({
         {breakdown}
 
         <p className="mt-4 rounded-lg bg-sunken px-3 py-2.5 text-2xs leading-relaxed text-ink-muted">
-          Payouts in {result.ticker} are paused while we restock. This receipt wasn&apos;t used up
+          Payouts in {token} are paused while we restock. This receipt wasn&apos;t used up
           {result.resendBy
             ? `: if they reopen by ${formatDay(result.resendBy)}, send it again then.`
             : ': send it again once they reopen.'}
         </p>
 
         <a
-          href={shareOnXUrl(result, shares)}
+          href={shareOnXUrl(result, shares, token, testnet)}
           target="_blank"
           rel="noopener noreferrer"
           className="btn-primary mt-5 w-full"
@@ -673,7 +681,7 @@ function Result({
       {breakdown}
 
       {claim ? (
-        <Claimed claim={claim} />
+        <Claimed claim={claim} baseNetwork={baseNetwork} />
       ) : pending ? (
         <div className="mt-5 rounded-lg bg-sunken px-3 py-2.5 text-2xs leading-relaxed text-ink-muted">
           {pending.message}
@@ -699,7 +707,7 @@ function Result({
             disabled={claiming || !result.receiptId}
             className="btn-primary mt-5 w-full"
           >
-            {claiming ? `Sending ${result.ticker}…` : `Claim ${result.ticker}`}
+            {claiming ? `Sending ${token}…` : `Claim ${token}`}
           </button>
           {claimError && <p className="mt-2.5 text-xs text-loss">{claimError}</p>}
         </>
@@ -726,12 +734,18 @@ function formatDay(day: string): string {
  * A post about a paused receipt's reward. The brand and the amount only: no
  * receipt total, image or wallet address.
  */
-function shareOnXUrl(result: VerifyResponse, shares: number | null): string {
+function shareOnXUrl(
+  result: VerifyResponse,
+  shares: number | null,
+  token: string | null,
+  testnet: boolean,
+): string {
   const amount =
-    shares != null
-      ? `${formatTokenAmount(shares)} ${result.ticker}`
-      : `${formatUsd(result.cashbackUsd)} of ${result.ticker}`;
-  const text = `My ${result.brand} receipt is worth ${amount} on @stackd_: cashback paid in tokenized ${result.brand} stock.`;
+    shares != null ? `${formatTokenAmount(shares)} ${token}` : `${formatUsd(result.cashbackUsd)} of ${token}`;
+  // A test token is worth nothing, so a testnet post never calls it stock.
+  const text = testnet
+    ? `Testing @stackd_ on Base Sepolia: my ${result.brand} receipt earned ${amount}, a Stackd test token.`
+    : `My ${result.brand} receipt is worth ${amount} on @stackd_: cashback paid in tokenized ${result.brand} stock.`;
   const site =
     process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
     (typeof window !== 'undefined' ? window.location.origin : 'https://usestackd.vercel.app');
@@ -739,16 +753,18 @@ function shareOnXUrl(result: VerifyResponse, shares: number | null): string {
 }
 
 /** The landed payout, linked to the chain's explorer. */
-function Claimed({ claim }: { claim: ConfirmResponse }) {
+function Claimed({ claim, baseNetwork }: { claim: ConfirmResponse; baseNetwork: BaseNetwork | null }) {
   const chain = claim.chain ?? 'solana';
   const href = claim.xstock.explorer ?? claim.xstock.solscan;
+  const token = chain === 'base' ? baseTokenLabel(claim.xstock.ticker, baseNetwork) : claim.xstock.ticker;
+  const where = chain === 'base' ? (baseNetwork === 'sepolia' ? ' on Base Sepolia' : ' on Base') : '';
   return (
     <div className="mt-5">
-      <p className="label-caps">Sent{chain === 'base' ? ' on Base' : ''}</p>
+      <p className="label-caps">Sent{where}</p>
 
       <ul className="mt-2.5 space-y-2">
         <PayoutRow
-          label={`${claim.xstock.ticker}${
+          label={`${token}${
             claim.xstock.amount != null ? ` · ${formatTokenAmount(claim.xstock.amount)}` : ''
           }`}
           href={href}

@@ -20,12 +20,25 @@ export const API_ENV_PATH = path.resolve(__dirname, '../apps/api/.env');
 loadEnv({ path: API_ENV_PATH });
 
 /**
- * Set variables in apps/api/.env in place (and in process.env). Existing keys
- * are replaced, new ones appended. Values are never logged — this is how a
- * script stores a generated secret without it ever reaching a terminal.
+ * The Base Sepolia settings, kept apart from apps/api/.env so a test run never
+ * reads or replaces the mainnet Base key. Gitignored (.env.*): it is the file
+ * the Vercel test settings are pasted from.
  */
-export function writeEnvVars(values: Record<string, string>): void {
-  let text = fs.readFileSync(API_ENV_PATH, 'utf8');
+export const SEPOLIA_ENV_PATH = path.resolve(__dirname, '../apps/api/.env.vercel-sepolia');
+
+/**
+ * Set variables in an env file in place: apps/api/.env unless another file is
+ * given. Existing keys are replaced, new ones appended. Values are never
+ * logged — this is how a script stores a generated secret without it ever
+ * reaching a terminal. Only apps/api/.env is mirrored into process.env, so
+ * writing the Sepolia file cannot change what the rest of a script reads.
+ */
+export function writeEnvVars(
+  values: Record<string, string>,
+  file: string = API_ENV_PATH,
+  header = '',
+): void {
+  let text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : header;
   for (const [key, value] of Object.entries(values)) {
     const line = `${key}=${value}`;
     const pattern = new RegExp(`^${key}=.*$`, 'm');
@@ -33,9 +46,9 @@ export function writeEnvVars(values: Record<string, string>): void {
     text = pattern.test(text)
       ? text.replace(pattern, () => line)
       : `${text.replace(/\s*$/, '')}\n${line}\n`;
-    process.env[key] = value;
+    if (file === API_ENV_PATH) process.env[key] = value;
   }
-  fs.writeFileSync(API_ENV_PATH, text);
+  fs.writeFileSync(file, text.replace(/^\n+/, ''));
 }
 
 export type Cluster = 'devnet' | 'mainnet';

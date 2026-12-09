@@ -13,3 +13,4 @@ export * from './chain';
 export * from './memo';
 export * from './rewards';
 export * from './keys';
+export * from './test-stocks';

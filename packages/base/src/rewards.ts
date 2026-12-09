@@ -40,7 +40,7 @@ import {
   tokenPriceFromUnderlying,
   type FeedRound,
 } from './prices';
-import { baseStock, tokenAddressFor, type BaseStock } from './stocks';
+import { baseStock, baseTokenLabel, tokenAddressFor, type BaseStock } from './stocks';
 import { getBaseClients, getBasePriceClient, getBaseTreasury, requireBaseNetwork } from './treasury';
 
 /**
@@ -187,6 +187,8 @@ export async function sendB20Reward(
   const recipient = parseBaseAddress(recipientWallet);
   if (!recipient) throw new B20RewardError('That is not a Base address Stackd can pay.');
   const token = tokenAddressFor(stock, deps.network);
+  // What the user sees: the test token's own symbol on Sepolia, the ticker on mainnet.
+  const label = baseTokenLabel(stock.ticker, deps.network);
 
   const claimed = await deps.store.claimLeg(receiptId, 'xstock');
   if (!claimed) {
@@ -209,19 +211,19 @@ export async function sendB20Reward(
     const nowS = deps.now();
     if (state.transfersPaused) {
       throw new B20RewardError(
-        `${stock.ticker} transfers are paused by the issuer right now; nothing was sent. Your receipt stays claimable.`,
+        `${label} transfers are paused by the issuer right now; nothing was sent. Your receipt stays claimable.`,
       );
     }
     if (corporateActionNear(state.multiplierChangeAt, nowS)) {
       throw new B20RewardError(
-        `${stock.ticker} is going through a corporate action, so payouts wait until it settles. Your receipt stays claimable.`,
+        `${label} is going through a corporate action, so payouts wait until it settles. Your receipt stays claimable.`,
       );
     }
     if (!state.recipientAllowed) {
-      throw new B20RewardError(`The issuer's transfer rules don't allow this wallet to receive ${stock.ticker}.`);
+      throw new B20RewardError(`The issuer's transfer rules don't allow this wallet to receive ${label}.`);
     }
     if (!state.treasuryAllowed) {
-      throw new B20RewardError(`The Stackd treasury can't send ${stock.ticker} right now; nothing was sent.`);
+      throw new B20RewardError(`The Stackd treasury can't send ${label} right now; nothing was sent.`);
     }
 
     // 3. Two price sources. The feed is always the brand's mainnet feed: a
@@ -235,7 +237,7 @@ export async function sendB20Reward(
       tokenPriceFromUnderlying(underlyingUsd, state.multiplierWad),
     ]);
     if (price == null) {
-      throw new B20RewardError(`No trustworthy price for ${stock.ticker} right now; nothing was sent.`);
+      throw new B20RewardError(`No trustworthy price for ${label} right now; nothing was sent.`);
     }
 
     // 4. Amount, inventory, budget.
@@ -248,7 +250,7 @@ export async function sendB20Reward(
     });
     if (state.treasuryBalance < amount.rawAmount) {
       throw new B20RewardError(
-        `The treasury is out of ${stock.ticker}; nothing was sent. Your receipt stays claimable.`,
+        `The treasury is out of ${label}; nothing was sent. Your receipt stays claimable.`,
       );
     }
     if (deps.budget) {

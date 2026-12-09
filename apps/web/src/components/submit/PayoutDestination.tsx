@@ -88,7 +88,8 @@ export function PayoutDestination({
 
         {network === 'sepolia' && (
           <p className="rounded-lg bg-sunken px-3 py-2 text-2xs leading-relaxed text-ink-muted">
-            Base is on its test network. The shares it pays are test tokens with no value.
+            Base is on its test network. It pays Stackd test tokens, which have no value and
+            aren&apos;t issued by Coinbase.
           </p>
         )}
       </div>

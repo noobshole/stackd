@@ -16,7 +16,7 @@
 
 import type { Address } from 'viem';
 import type { BaseNetwork } from './network';
-import { SEPOLIA_TOKENS } from './sepolia-tokens';
+import { SEPOLIA_TOKEN_SYMBOLS, SEPOLIA_TOKENS } from './sepolia-tokens';
 
 export interface BaseStock {
   /** The brand slug shared with the rest of the app. */
@@ -93,4 +93,15 @@ export function tokenAddressFor(stock: BaseStock, network: BaseNetwork): Address
     );
   }
   return standIn;
+}
+
+/**
+ * What to call a Base stock on screen. On mainnet that is its ticker (AMZNc).
+ * On Base Sepolia the payout is a Stackd test token, so it goes by the test
+ * token's own symbol (tAMZN): naming it after Coinbase's stock would suggest a
+ * link that isn't there. The ticker stays the key everywhere else.
+ */
+export function baseTokenLabel(ticker: string, network: BaseNetwork | null | undefined): string {
+  if (network !== 'sepolia') return ticker;
+  return SEPOLIA_TOKEN_SYMBOLS[ticker] ?? ticker;
 }

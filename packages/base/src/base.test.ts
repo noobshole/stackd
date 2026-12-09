@@ -23,6 +23,7 @@ import {
   tokenPriceFromUnderlying,
 } from './prices';
 import { BASE_STOCKS, baseStock, tokenAddressFor } from './stocks';
+import { SEPOLIA_TOKENS } from './sepolia-tokens';
 
 const NOW = 1_800_000_000;
 
@@ -53,10 +54,18 @@ describe('test_base_stocks', () => {
     assert.equal(baseStock('nope'), undefined);
   });
 
-  it('pays the real token on mainnet and refuses Sepolia without a stand-in', () => {
+  it('pays the real token on mainnet and the stand-in on Sepolia', () => {
     const apple = baseStock('apple')!;
     assert.equal(tokenAddressFor(apple, 'mainnet'), apple.token);
-    assert.throws(() => tokenAddressFor(apple, 'sepolia'), /No Base Sepolia stand-in/);
+    const standIn = tokenAddressFor(apple, 'sepolia');
+    assert.notEqual(standIn.toLowerCase(), apple.token.toLowerCase());
+    assert.equal(standIn, SEPOLIA_TOKENS.AAPLc);
+  });
+
+  it('refuses a Sepolia payout for a stock without a stand-in', () => {
+    const microsoft = baseStock('microsoft')!;
+    assert.equal(SEPOLIA_TOKENS[microsoft.ticker], undefined);
+    assert.throws(() => tokenAddressFor(microsoft, 'sepolia'), /No Base Sepolia stand-in/);
   });
 });
 

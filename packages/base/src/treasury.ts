@@ -14,7 +14,7 @@ import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 import { base } from 'viem/chains';
 import { chainFor, getBaseNetwork, type BaseNetwork } from './network';
 
-function assertServer(what: string): void {
+export function assertServer(what: string): void {
   // `'window' in globalThis` rather than `typeof window`, so this compiles under
   // the API's DOM-free lib as well as the browser-targeted web app.
   if (typeof globalThis !== 'undefined' && 'window' in globalThis) {

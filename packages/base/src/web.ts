@@ -4,5 +4,6 @@
  * list the website has no use for.
  */
 
-export { BASE_STOCKS, baseStock, type BaseStock } from './stocks';
+export { BASE_STOCKS, baseStock, baseTokenLabel, type BaseStock } from './stocks';
 export { parseBaseAddress } from './address';
+export type { BaseNetwork } from './network';

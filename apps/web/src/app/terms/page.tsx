@@ -15,7 +15,7 @@ import { BASE_BRAND_NAMES } from '@/lib/base-brands';
  * rather than guessed at.
  */
 
-const UPDATED = '2026-12-07';
+const UPDATED = '2026-12-08';
 const CONTACT = 'https://github.com/noobshole/stackd/issues';
 
 export const metadata: Metadata = {
@@ -44,6 +44,13 @@ export default function TermsPage() {
           On Base, Stackd pays {BASE_BRAND_NAMES} receipts, in Coinbase Tokenized Stocks. Other
           brands pay on Solana. A receipt is paid on one chain only: you choose which before you
           send it.
+        </p>
+        <p>
+          While Stackd tests Base payouts, they may run on Base Sepolia, Base&apos;s test network,
+          instead. The site then labels Base &quot;Testnet&quot;, and receipts are paid in Stackd
+          test tokens (such as tAMZN and tAAPL). Test tokens have no value, are not issued by
+          Coinbase and give no rights in any company. A receipt paid on the test network can
+          still be paid once on Solana.
         </p>
         <p>
           Stackd never holds your tokens. They go straight to your wallet, and only you can move
@@ -104,10 +111,10 @@ export default function TermsPage() {
           </li>
           <li>Three receipts per wallet per 24 hours.</li>
           <li>
-            Each receipt can be claimed once, ever, by anyone, on either chain. We identify a
-            receipt by its
-            merchant, date, total, transaction number and time of purchase, and by a
-            fingerprint of the image. An online order counts once per order number, however many
+            Each receipt can be claimed once, ever, by anyone, on either chain. Payouts in test
+            tokens on Base&apos;s test network don&apos;t count (see section 1). We identify a
+            receipt by its merchant, date, total, transaction number and time of purchase, and by
+            a fingerprint of the image. An online order counts once per order number, however many
             emails or screenshots show it, and a receipt email is also identified by its
             signature.
           </li>
