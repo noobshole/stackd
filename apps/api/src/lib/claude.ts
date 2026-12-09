@@ -224,11 +224,21 @@ function getClient(): Anthropic {
 export class ClaudeUnavailableError extends Error {}
 
 /**
+ * Claude answered, but not with a usable reading: a refusal, prose instead of
+ * the tool call, or output that fails validation. Unlike
+ * {@link ClaudeUnavailableError} this was a paid call, and the upload itself
+ * can cause it, so it counts against the sender's limits: refunding it would
+ * let crafted uploads make unlimited paid calls.
+ */
+export class ClaudeUnreadableError extends Error {}
+
+/**
  * Send the receipt to Claude and return the parsed extraction.
  *
  * Throws {@link ClaudeUnavailableError} for infrastructure failures so the
  * caller can distinguish "we could not check" (don't charge the user a
- * submission) from "we checked and it failed" (do).
+ * submission) from "we checked and it failed" (do), and
+ * {@link ClaudeUnreadableError} when Claude answered without a usable reading.
  */
 export async function extractReceipt(file: Buffer, mimeType: string): Promise<Extraction> {
   return recordWithClaude({
@@ -400,9 +410,13 @@ async function recordWithClaude<S extends z.ZodType>(request: {
     throw new ClaudeUnavailableError('Could not reach the verification service.');
   }
 
+  // From here on the call succeeded and was paid for, and what comes back
+  // depends on what was uploaded: an unusable answer counts against the
+  // sender (ClaudeUnreadableError), it is never refunded.
+
   // A safety decline returns HTTP 200 — check before reading content.
   if (message.stop_reason === 'refusal') {
-    throw new ClaudeUnavailableError('Claude declined to process this receipt.');
+    throw new ClaudeUnreadableError('Claude declined to process this receipt.');
   }
 
   const { tool, schema } = request;
@@ -413,13 +427,13 @@ async function recordWithClaude<S extends z.ZodType>(request: {
   if (!call) {
     // Truncation (max_tokens), or an answer in prose instead of the tool call.
     console.error(`[stackd-api] no ${tool.name} call; stop_reason: ${message.stop_reason}`);
-    throw new ClaudeUnavailableError('Claude returned no parsable result.');
+    throw new ClaudeUnreadableError('Claude returned no parsable result.');
   }
 
   const parsed = schema.safeParse(call.input);
   if (!parsed.success) {
     console.error(`[stackd-api] ${tool.name} input failed validation:`, parsed.error.issues);
-    throw new ClaudeUnavailableError('Claude returned no parsable result.');
+    throw new ClaudeUnreadableError('Claude returned no parsable result.');
   }
 
   return parsed.data;

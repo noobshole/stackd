@@ -44,7 +44,12 @@ import { BRANDS, type Brand } from '@stackd/solana';
 import { DuplicateReceiptError } from '@stackd/solana/server';
 import { checkBaseStock } from '../lib/base-stock.js';
 import { baseEnabled, parseChain, type PayoutChain } from '../lib/chains.js';
-import { ClaudeUnavailableError, extractEmailReceipt, extractReceipt } from '../lib/claude.js';
+import {
+  ClaudeUnavailableError,
+  ClaudeUnreadableError,
+  extractEmailReceipt,
+  extractReceipt,
+} from '../lib/claude.js';
 import { checkEligibility, countryFrom, declaredYes, regionFrom } from '../lib/eligibility.js';
 import { emailIdentityKeys, isEmailUpload, verifyReceiptEmail } from '../lib/email-receipt.js';
 import { FxUnavailableError, UnsupportedCurrencyError, toUsd } from '../lib/fx.js';
@@ -212,6 +217,13 @@ interface Reading {
   identityKeys?: string[];
   verifiedBy?: VerifyResponse['verifiedBy'];
 }
+
+/**
+ * Claude answered but gave no usable reading. Counted against the sender, like
+ * any other refusal: the call was paid for and the upload can cause it.
+ */
+const UNREADABLE_REASON =
+  "We couldn't read a receipt in that file. Try a clear photo of the whole receipt.";
 
 /**
  * What a lane hands back: a reading, or the response to send. `release` marks
@@ -632,6 +644,10 @@ async function readPhoto(file: Buffer, mimeType: string, walletAddress: string):
   try {
     extraction = await extractReceipt(file, mimeType);
   } catch (error) {
+    if (error instanceof ClaudeUnreadableError) {
+      console.warn(`[stackd-api] unreadable photo from ${walletAddress}: ${error.message}`);
+      return { ok: false, status: 200, reason: UNREADABLE_REASON };
+    }
     // Our failure, not theirs — hand the quota slot back.
     if (error instanceof ClaudeUnavailableError) {
       return { ok: false, status: 502, reason: error.message, release: true };
@@ -754,6 +770,10 @@ async function readEmail(raw: Buffer, walletAddress: string): Promise<LaneResult
       text: verdict.text,
     });
   } catch (error) {
+    if (error instanceof ClaudeUnreadableError) {
+      console.warn(`[stackd-api] unreadable email from ${walletAddress}: ${error.message}`);
+      return { ok: false, status: 200, reason: UNREADABLE_REASON };
+    }
     if (error instanceof ClaudeUnavailableError) {
       return { ok: false, status: 502, reason: error.message, release: true };
     }

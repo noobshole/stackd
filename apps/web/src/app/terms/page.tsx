@@ -109,7 +109,10 @@ export default function TermsPage() {
             verifies. Forwarded emails, refunds, cancellations and edited emails are refused. A
             verified receipt email earns on the full order total.
           </li>
-          <li>Three receipts per wallet per 24 hours.</li>
+          <li>
+            Three receipts per wallet per 24 hours. A file we can&apos;t read a receipt in still
+            counts; a check that fails on our side doesn&apos;t.
+          </li>
           <li>
             Each receipt can be claimed once, ever, by anyone, on either chain. Payouts in test
             tokens on Base&apos;s test network don&apos;t count (see section 1). We identify a
