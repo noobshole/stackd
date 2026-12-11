@@ -8,6 +8,8 @@ import { getBaseTreasury } from '@stackd/base/server';
 import { verifyReceiptRouter } from './routes/verify-receipt.js';
 import { confirmReceiptRouter } from './routes/confirm-receipt.js';
 import { healthTreasuryRouter } from './routes/health-treasury.js';
+import { ownerStatusRouter } from './routes/owner-status.js';
+import { MAINNET_MIN_HOLD_SECONDS, ownerHoldSeconds } from './lib/owner.js';
 import { claudeConfigured, RECEIPT_MODEL, VIA_OPENROUTER } from './lib/claude.js';
 import { getPool, hasDatabase } from './lib/store/db.js';
 import { getGuards, limits } from './lib/store/guards.js';
@@ -108,6 +110,7 @@ app.get('/health/ready', async (_req, res) => {
 app.use(verifyReceiptRouter);
 app.use(confirmReceiptRouter);
 app.use(healthTreasuryRouter);
+app.use(ownerStatusRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ flagged: true, reason: 'Not found.' });
@@ -154,6 +157,12 @@ function logConfig(): void {
     }
     if (baseNetwork === 'mainnet' && !process.env.BASE_RPC_URL?.trim()) {
       console.warn('[stackd-api] WARNING: BASE_RPC_URL is not set — Base mainnet payouts will refuse.');
+    }
+    const hold = ownerHoldSeconds(baseNetwork);
+    console.log(`[stackd-api] owner status: after holding ${hold}s`);
+    const asked = Number(process.env.OWNER_HOLD_SECONDS);
+    if (baseNetwork === 'mainnet' && Number.isFinite(asked) && asked < MAINNET_MIN_HOLD_SECONDS) {
+      console.warn('[stackd-api] WARNING: OWNER_HOLD_SECONDS is under 30 days; mainnet uses 30 days.');
     }
     if ((process.env.BASE_MEMO_SECRET?.trim().length ?? 0) < 32) {
       console.warn('[stackd-api] WARNING: BASE_MEMO_SECRET is missing or short — Base payouts will refuse.');

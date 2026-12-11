@@ -29,6 +29,7 @@
  *   6. brand match (an email's brand is its signature's); on Base, a brand
  *      with a Base stock
  *   7. fingerprint: the same receipt re-photographed or re-sent, from any wallet
+ *      rate: the brand's, or on Base the Owner rate on part of it (lib/owner.ts)
  *      stock: the treasury holds enough of the brand's xStock to pay it. If
  *      not, the user still sees what it is worth (paused), and the receipt
  *      counts once toward that brand's demand (lib/store/demand.ts)
@@ -54,6 +55,7 @@ import { checkEligibility, countryFrom, declaredYes, regionFrom } from '../lib/e
 import { emailIdentityKeys, isEmailUpload, verifyReceiptEmail } from '../lib/email-receipt.js';
 import { FxUnavailableError, UnsupportedCurrencyError, toUsd } from '../lib/fx.js';
 import { matchBrand } from '../lib/match-brand.js';
+import { OWNER_BONUS_POINTS, cashbackWithOwner, defaultOwnerDeps, ownerStatusFor } from '../lib/owner.js';
 import { checkPayoutStock } from '../lib/inventory.js';
 import { checkProvenance } from '../lib/provenance.js';
 import {
@@ -123,6 +125,12 @@ interface VerifyResponse {
   /** eligible USD * pctBack / 100. The frontend converts to shares via Jupiter. */
   cashbackUsd?: number;
   /**
+   * Base only, present when part of the receipt earned the Owner rate: that
+   * rate, percent, and the USD it applied to. cashbackUsd already includes it.
+   */
+  ownerPct?: number;
+  ownerUsd?: number;
+  /**
    * Present only when an online order was capped: the part of amountUsd that
    * earns cashback, and the cap that applied.
    */
@@ -149,6 +157,22 @@ interface VerifyResponse {
   paused?: boolean;
   /** With paused: the last day, YYYY-MM-DD, this receipt still fits the date window. */
   resendBy?: string;
+}
+
+/**
+ * What can still earn the Owner rate for this wallet and stock this month: 0
+ * unless the wallet is an Owner. Never fails the request: when status can't be
+ * read, the receipt simply pays the brand's rate.
+ */
+async function ownerAllowanceUsd(wallet: string, stock: BaseStock): Promise<number> {
+  const address = parseBaseAddress(wallet);
+  if (!address) return 0;
+  try {
+    return (await ownerStatusFor(address, stock, defaultOwnerDeps())).remainingUsd;
+  } catch (error) {
+    console.warn('[stackd-api] owner status unavailable, paying the brand rate:', (error as Error).message);
+    return 0;
+  }
 }
 
 /** The last day a receipt dated `date` (YYYY-MM-DD) is still inside the date window. */
@@ -526,7 +550,15 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
 
   // Online orders earn on at most MAX_DIGITAL_RECEIPT_USD (see eligibleAmountUsd).
   const { eligibleUsd, capped } = eligibleAmountUsd(amountUsd, reading.documentType);
-  const cashbackUsd = Math.round(((eligibleUsd * match.brand.pctBack) / 100) * 1e6) / 1e6;
+  // On Base, an Owner of the brand's stock earns more on part of it.
+  const rate = cashbackWithOwner(
+    eligibleUsd,
+    match.brand.pctBack,
+    baseTarget ? await ownerAllowanceUsd(walletAddress, baseTarget) : 0,
+  );
+  const cashbackUsd = rate.cashbackUsd;
+  const ownerFields =
+    rate.ownerUsd > 0 ? { ownerPct: match.brand.pctBack + OWNER_BONUS_POINTS, ownerUsd: rate.ownerUsd } : {};
 
   // --- 7b. Stock: can the treasury actually pay this brand? ---------------
   // Payouts send xStocks the treasury holds; nothing buys them on demand. An
@@ -566,6 +598,7 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
           amountUsd,
           pctBack: match.brand.pctBack,
           cashbackUsd,
+          ...ownerFields,
           ...(capped ? { eligibleUsd, digitalCapUsd: MAX_DIGITAL_RECEIPT_USD } : {}),
           ...(reading.verifiedBy ? { verifiedBy: reading.verifiedBy } : {}),
           submissionsRemaining: await guards.walletRemaining(walletAddress),
@@ -598,6 +631,8 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
       fxRate: fx.fxRate,
       fxRateDate: fx.fxRateDate,
       xstockAmount: null,
+      // The rate the payout uses, so it matches this estimate.
+      pctBack: rate.pctBack,
       imageUrl: null, // ROADMAP: store the image for disputes
       claudeConfidence: reading.confidence,
       imageSha256,
@@ -626,6 +661,7 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
     amountUsd,
     pctBack: match.brand.pctBack,
     cashbackUsd,
+    ...ownerFields,
     ...(capped ? { eligibleUsd, digitalCapUsd: MAX_DIGITAL_RECEIPT_USD } : {}),
     ...(reading.verifiedBy ? { verifiedBy: reading.verifiedBy } : {}),
     ...seen,

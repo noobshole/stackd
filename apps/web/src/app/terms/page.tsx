@@ -15,7 +15,7 @@ import { BASE_BRAND_NAMES } from '@/lib/base-brands';
  * rather than guessed at.
  */
 
-const UPDATED = '2026-12-08';
+const UPDATED = '2026-12-11';
 const CONTACT = 'https://github.com/noobshole/stackd/issues';
 
 export const metadata: Metadata = {
@@ -51,6 +51,16 @@ export default function TermsPage() {
           test tokens (such as tAMZN and tAAPL). Test tokens have no value, are not issued by
           Coinbase and give no rights in any company. A receipt paid on the test network can
           still be paid once on Solana.
+        </p>
+        <p>
+          Owner status, on Base: if your Base address still holds everything Stackd has paid it in
+          a brand&apos;s token, and the first of those payouts is at least 30 days old (a shorter
+          period on the test network, shown on the site), that brand&apos;s receipts earn 1
+          percentage point more cashback on the first $250 of its receipts each calendar month
+          (UTC). We check the address&apos;s balance when you send a receipt, and the rate shown
+          before you claim is the rate you are paid. Owner status is a Stackd cashback level only:
+          it gives no rights in the company, such as votes or dividends, and we may change or end
+          it for receipts not yet sent.
         </p>
         <p>
           Stackd never holds your tokens. They go straight to your wallet, and only you can move

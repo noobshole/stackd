@@ -41,6 +41,8 @@ interface Row {
   fx_rate: string | null;
   fx_rate_date: string | null; // 'YYYY-MM-DD' — see the DATE parser in db.ts
   xstock_amount: number | null;
+  pct_back: string | null;
+  token_amount_raw: string | null;
   image_url: string | null;
   claude_confidence: number | null;
   status: ReceiptRecord['status'];
@@ -70,6 +72,8 @@ function toRecord(r: Row): ReceiptRecord {
     fxRate: num(r.fx_rate),
     fxRateDate: r.fx_rate_date,
     xstockAmount: r.xstock_amount,
+    pctBack: num(r.pct_back) ?? null,
+    tokenAmountRaw: r.token_amount_raw,
     imageUrl: r.image_url,
     claudeConfidence: r.claude_confidence,
     status: r.status,
@@ -132,8 +136,9 @@ export class PgReceiptStore implements ReceiptStore {
            id, wallet_address, brand_name, brand_ticker, amount_usd,
            original_amount, original_currency, fx_rate, fx_rate_date,
            xstock_amount, image_url, claude_confidence,
-           image_sha256, fingerprint, receipt_date, receipt_number, cluster, receipt_time, chain
-         ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+           image_sha256, fingerprint, receipt_date, receipt_number, cluster, receipt_time, chain,
+           pct_back
+         ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
          returning *`,
         [
           receipt.id,
@@ -155,6 +160,7 @@ export class PgReceiptStore implements ReceiptStore {
           this.cluster,
           receipt.receiptTime ?? null,
           receipt.chain ?? 'solana',
+          receipt.pctBack ?? null,
         ],
       );
       const keys = fingerprintKeys(receipt);
@@ -225,6 +231,13 @@ export class PgReceiptStore implements ReceiptStore {
     await getPool().query('update stackd.receipts set xstock_amount = $2 where id = $1', [
       receiptId,
       xstockAmount,
+    ]);
+  }
+
+  async recordTokenAmountRaw(receiptId: string, raw: bigint): Promise<void> {
+    await getPool().query('update stackd.receipts set token_amount_raw = $2 where id = $1', [
+      receiptId,
+      raw.toString(),
     ]);
   }
 }

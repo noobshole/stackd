@@ -30,11 +30,14 @@ import { LegalSection, PageShell } from '@/components/layout/PageShell';
  *     (eth_requestAccounts, components/submit/BaseWallet.tsx); nothing is
  *     signed, and the browser keeps only which wallet it was (localStorage
  *     "stackd:base-wallet"), to reconnect
+ *   - Owner status reads the public token balance of the Base address and that
+ *     address's own past Base receipts (apps/api/src/lib/owner.ts); it stores
+ *     nothing new beyond the receipt's rate and raw payout amount
  *   - no analytics, no tracking cookies anywhere in apps/web
  * If any of that changes, this page has to change with it.
  */
 
-const UPDATED = '2026-12-07';
+const UPDATED = '2026-12-11';
 const CONTACT = 'https://github.com/noobshole/stackd/issues';
 
 export const metadata: Metadata = {
@@ -98,6 +101,12 @@ export default function PrivacyPage() {
             <strong className="font-medium text-ink">If you&apos;re paid on Base,</strong> your
             confirmation that you&apos;re not a US person. It&apos;s checked with that submission and{' '}
             <strong className="font-medium text-ink">not stored</strong>.
+          </li>
+          <li>
+            <strong className="font-medium text-ink">For Owner status on Base,</strong> we read
+            the public balance of your Base address in the brands&apos; tokens, and count that
+            address&apos;s past Base receipts with us. Each receipt record keeps the rate it was paid
+            at and the exact token amount sent. Nothing else is collected for it.
           </li>
           <li>
             <strong className="font-medium text-ink">If a brand&apos;s payouts are paused</strong>{' '}

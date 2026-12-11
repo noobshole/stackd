@@ -62,6 +62,19 @@ export interface ReceiptRecord {
   /** Time of purchase, normalised HH:MM. */
   receiptTime?: string | null;
   xstockAmount: number | null;
+  /**
+   * The cashback rate this receipt pays at, percent, fixed when it is
+   * verified. Above the brand's rate when part of it earned the Owner rate
+   * (Base). Null on receipts from before the rate was stored: they pay at the
+   * brand's rate.
+   */
+  pctBack?: number | null;
+  /**
+   * Base only: the payout in raw token units, as sent. Owner status compares
+   * holdings in these units, so a corporate action that changes how many
+   * shares a token is worth does not change whether a wallet kept its payout.
+   */
+  tokenAmountRaw?: string | null;
   imageUrl: string | null;
   claudeConfidence: number | null;
   status: ReceiptStatus;
@@ -131,6 +144,9 @@ export interface ReceiptStore {
 
   /** Record the resolved share quantity once pricing is known. */
   recordXStockAmount(receiptId: string, xstockAmount: number): Promise<void>;
+
+  /** Base: record the payout in raw token units, once it is known. */
+  recordTokenAmountRaw?(receiptId: string, raw: bigint): Promise<void>;
 }
 
 export class ReceiptNotFoundError extends Error {
@@ -243,6 +259,12 @@ export class InMemoryReceiptStore implements ReceiptStore {
     row.xstockAmount = xstockAmount;
   }
 
+  async recordTokenAmountRaw(receiptId: string, raw: bigint): Promise<void> {
+    const row = this.rows.get(receiptId);
+    if (!row) throw new ReceiptNotFoundError(receiptId);
+    row.tokenAmountRaw = raw.toString();
+  }
+
   /** Test seam. */
   __reset(): void {
     this.rows.clear();
@@ -271,4 +293,7 @@ export const defaultReceiptStore: ReceiptStore = {
   recordSentTx: (id, hash) => activeStore.recordSentTx(id, hash),
   recordPayout: (id, leg, sig) => activeStore.recordPayout(id, leg, sig),
   recordXStockAmount: (id, amount) => activeStore.recordXStockAmount(id, amount),
+  recordTokenAmountRaw: async (id, raw) => {
+    await activeStore.recordTokenAmountRaw?.(id, raw);
+  },
 };

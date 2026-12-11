@@ -75,6 +75,8 @@ export interface B20RewardStore {
   recordPayout(receiptId: string, leg: 'xstock', signature: string): Promise<void>;
   /** The share quantity, once pricing is known. */
   recordXStockAmount(receiptId: string, amount: number): Promise<void>;
+  /** Optional: the same payout in raw token units, which Owner status compares holdings in. */
+  recordTokenAmountRaw?(receiptId: string, raw: bigint): Promise<void>;
   /**
    * Optional: persist the hash of the signed transaction before it is
    * broadcast, so a crash between broadcast and confirmation leaves a hash to
@@ -264,6 +266,7 @@ export async function sendB20Reward(
     }
 
     await deps.store.recordXStockAmount(receiptId, amount.shares);
+    await deps.store.recordTokenAmountRaw?.(receiptId, amount.rawAmount);
 
     // 5. Sign, record, broadcast, confirm.
     const hash = await deps.withSendLock(() =>

@@ -34,6 +34,7 @@ import type { PayoutChain } from '../lib/chains.js';
 import { getGuards } from '../lib/store/guards.js';
 import { baseSendLock } from '../lib/store/send-lock.js';
 import { receiptStoreFor } from '../lib/store/stores.js';
+import { forgetOwnerStatus } from './owner-status.js';
 
 export interface ConfirmResponse {
   receiptId: string;
@@ -187,7 +188,8 @@ async function confirmOnBase(receipt: ReceiptRecord, res: Response): Promise<voi
         recipientWallet: receipt.walletAddress,
         stock: stock.ticker,
         spendUsd: receipt.amountUsd,
-        pctBack: brand.pctBack,
+        // The rate fixed at verification, Owner rate included; older receipts pay the brand's.
+        pctBack: receipt.pctBack ?? brand.pctBack,
         fingerprint: receipt.fingerprint,
       },
       {
@@ -224,6 +226,7 @@ async function confirmOnBase(receipt: ReceiptRecord, res: Response): Promise<voi
     return;
   }
 
+  forgetOwnerStatus(receipt.walletAddress);
   const updated = await defaultReceiptStore.get(receipt.id);
   const payload: ConfirmResponse = {
     receiptId: receipt.id,

@@ -2,16 +2,20 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { BRANDS, BRAND_BY_SLUG, BRAND_BY_TICKER, type Brand } from '@stackd/solana';
 import { baseStock, baseTokenLabel, parseBaseAddress, type BaseNetwork } from '@stackd/base/web';
 import { useXStockPrices } from '@/hooks/useXStockData';
 import { useBaseNetwork } from '@/hooks/useBaseNetwork';
+import { ownerStatusKey, useOwnerStatus } from '@/hooks/useOwnerStatus';
 import {
   confirmReceipt,
   PayoutPendingError,
   verifyReceipt,
   type ConfirmResponse,
+  type OwnerBrandStatus,
+  type OwnerStatus,
   type PayoutChain,
   type VerifyResponse,
 } from '@/lib/verify';
@@ -78,6 +82,8 @@ export function SubmitForm() {
   const [baseInput, setBaseInput] = useState('');
   const [notUsPerson, setNotUsPerson] = useState(false);
   const baseAddress = chain === 'base' ? parseBaseAddress(baseInput) : null;
+  const ownerStatus = useOwnerStatus(chain === 'base', baseAddress);
+  const queryClient = useQueryClient();
 
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -201,6 +207,8 @@ export function SubmitForm() {
     setClaimError(null);
     try {
       setClaim(await confirmReceipt(result.receiptId));
+      // A Base payout starts (or adds to) a hold period: show it.
+      if (chain === 'base') void queryClient.invalidateQueries({ queryKey: ownerStatusKey(baseAddress) });
     } catch (error) {
       if (error instanceof PayoutPendingError) setPending(error);
       else setClaimError(error instanceof Error ? error.message : 'Payout failed.');
@@ -254,10 +262,17 @@ export function SubmitForm() {
               <span className="num block text-2xs text-ink-muted">
                 {b.pctBack}% back{ticker ? ` · ${baseTokenLabel(ticker, baseNetwork)}` : ''}
               </span>
+              {ticker && ownerStatus && (
+                <OwnerLine
+                  status={ownerStatus.brands.find((s) => s.ticker === ticker)}
+                  ownerPct={b.pctBack + ownerStatus.bonusPoints}
+                />
+              )}
             </span>
           </li>
         ))}
       </ul>
+      {chain === 'base' && ownerStatus && <OwnerNote status={ownerStatus} />}
     </section>
   );
 
@@ -561,7 +576,7 @@ function Result({
         {result.eligibleUsd != null && (
           <Row label="Earns cashback" value={formatUsd(result.eligibleUsd)} muted />
         )}
-        <Row label={`Cashback (${result.pctBack}%)`} value={formatUsd(result.cashbackUsd)} muted />
+        <Row label={cashbackLabel(result)} value={formatUsd(result.cashbackUsd)} muted />
         <div className="border-t border-line pt-2.5">
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-ink-muted">{token} to you</dt>
@@ -733,6 +748,83 @@ function Result({
       </button>
       {remaining}
     </>
+  );
+}
+
+/** "Cashback (2%)", or with the Owner rate on all or part of the receipt. */
+function cashbackLabel(result: VerifyResponse): string {
+  if (result.ownerPct == null || result.ownerUsd == null) return `Cashback (${result.pctBack}%)`;
+  const earning = result.eligibleUsd ?? result.amountUsd ?? 0;
+  return result.ownerUsd >= earning - 0.005
+    ? `Cashback (${result.ownerPct}%, Owner rate)`
+    : `Cashback (${result.ownerPct}% on ${formatMoney(result.ownerUsd, 'USD')}, then ${result.pctBack}%)`;
+}
+
+/** "10 minutes", "6 hours", "30 days". */
+function formatHold(seconds: number): string {
+  if (seconds < 3600) {
+    const m = Math.max(1, Math.round(seconds / 60));
+    return `${m} minute${m === 1 ? '' : 's'}`;
+  }
+  if (seconds < 2 * 86_400) {
+    const h = Math.round(seconds / 3600);
+    return `${h} hour${h === 1 ? '' : 's'}`;
+  }
+  return `${Math.round(seconds / 86_400)} days`;
+}
+
+/** How long until `iso`: "a minute", "7 min", "5 h", "12 days". */
+function until(iso: string): string {
+  const ms = Date.parse(iso) - Date.now();
+  if (ms <= 60_000) return 'a minute';
+  const minutes = Math.ceil(ms / 60_000);
+  if (minutes < 120) return `${minutes} min`;
+  const hours = Math.ceil(minutes / 60);
+  if (hours < 48) return `${hours} h`;
+  return `${Math.ceil(hours / 24)} days`;
+}
+
+/** One brand's Owner status, under its rate on the Base brand list. */
+function OwnerLine({ status, ownerPct }: { status: OwnerBrandStatus | undefined; ownerPct: number }) {
+  const waiting = Boolean(status?.paid && status.kept === true && !status.owner && status.ownerFrom);
+  // Keep the countdown moving between refreshes.
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!waiting) return;
+    const id = window.setInterval(() => tick((t) => t + 1), 20_000);
+    return () => window.clearInterval(id);
+  }, [waiting]);
+
+  if (status?.owner) {
+    return (
+      <span className="num mt-0.5 flex items-center gap-1 text-2xs font-medium text-primary">
+        <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+        {status.remainingUsd > 0
+          ? `Owner · ${ownerPct}% on your next ${formatMoney(status.remainingUsd, 'USD')}`
+          : `Owner · ${ownerPct}% again next month`}
+      </span>
+    );
+  }
+  const text =
+    waiting && status?.ownerFrom
+      ? `Owner in ${until(status.ownerFrom)}`
+      : status?.paid && status.kept === false
+        ? `Hold all your ${status.token} for ${ownerPct}%`
+        : `Owners get ${ownerPct}%`;
+  return <span className="num mt-0.5 block text-2xs text-ink-subtle">{text}</span>;
+}
+
+/** What Owner status is, in one line. A Stackd cashback level, never a shareholder right. */
+function OwnerNote({ status }: { status: OwnerStatus }) {
+  const hold = `${formatHold(status.holdSeconds)}${status.network === 'sepolia' ? ' on this test network' : ''}`;
+  const points = `${status.bonusPoints} point${status.bonusPoints === 1 ? '' : 's'}`;
+  return (
+    <p className="mt-3 text-2xs leading-relaxed text-ink-subtle">
+      <span className="font-medium text-ink-muted">Owner status:</span> keep what Stackd pays you in a
+      brand for {hold}, and that brand&apos;s receipts earn {points} more on your first{' '}
+      {formatMoney(status.monthlyLimitUsd, 'USD')} each month. It&apos;s a Stackd cashback level, not
+      a shareholder right.
+    </p>
   );
 }
 

@@ -89,6 +89,9 @@ function harness(opts: {
     async recordXStockAmount(_id, amount) {
       events.push(`amount:${amount}`);
     },
+    async recordTokenAmountRaw(_id, raw) {
+      events.push(`raw:${raw}`);
+    },
     async recordSentTx(_id, hash) {
       events.push(`sent:${hash}`);
     },
@@ -156,6 +159,8 @@ describe('test_send_b20_reward', () => {
     assert.equal(args.memo, receiptMemo(PARAMS.fingerprint, SECRET));
     assert.equal(args.dataSuffix, '0x1234');
     assert.equal(h.locks(), 1);
+    // Owner status compares holdings in raw units, so the raw amount is kept.
+    assert.ok(h.events.includes('raw:2000000000000000'));
 
     assert.ok(h.events.indexOf(`sent:${HASH}`) < h.events.indexOf('wait'), 'hash stored before waiting');
     assert.ok(h.events.includes(`payout:${HASH}`));

@@ -16,6 +16,12 @@ export interface VerifyResponse {
   confidence: number | null;
   pctBack?: number;
   cashbackUsd?: number;
+  /**
+   * Base only, when part of the receipt earned the Owner rate: that rate and
+   * the USD it applied to. cashbackUsd already includes it.
+   */
+  ownerPct?: number;
+  ownerUsd?: number;
   /** Only when an online order was capped: the part of amountUsd that earns cashback. */
   eligibleUsd?: number;
   /** The online-order cap that applied, in USD. */
@@ -55,6 +61,42 @@ export async function fetchBaseNetwork(): Promise<'mainnet' | 'sepolia' | null> 
   if (!res.ok) throw new Error(`Health check failed (${res.status}).`);
   const health = (await res.json()) as { base?: unknown };
   return health.base === 'mainnet' || health.base === 'sepolia' ? health.base : null;
+}
+
+/** One brand's Owner status for a Base wallet (GET /owner-status). */
+export interface OwnerBrandStatus {
+  brand: string;
+  ticker: string;
+  /** What the token is called on screen: tAMZN on Base Sepolia. */
+  token: string;
+  brandPct: number;
+  ownerPct: number;
+  owner: boolean;
+  /** Stackd has paid this wallet in this stock. */
+  paid: boolean;
+  /** Still holds everything Stackd paid; null when the balance couldn't be read. */
+  kept: boolean | null;
+  /** When the hold period ends or ended (ISO). Null before the first payout. */
+  ownerFrom: string | null;
+  monthlyLimitUsd: number;
+  usedUsd: number;
+  remainingUsd: number;
+}
+
+export interface OwnerStatus {
+  network: 'mainnet' | 'sepolia';
+  holdSeconds: number;
+  bonusPoints: number;
+  monthlyLimitUsd: number;
+  brands: OwnerBrandStatus[];
+}
+
+/** With no wallet, the terms alone: hold period, bonus and monthly limit, and no brands. */
+export async function fetchOwnerStatus(wallet: string | null): Promise<OwnerStatus> {
+  const query = wallet ? `?wallet=${encodeURIComponent(wallet)}` : '';
+  const res = await fetch(`${apiBase()}/owner-status${query}`);
+  if (!res.ok) throw new Error(`Owner status failed (${res.status}).`);
+  return (await res.json()) as OwnerStatus;
 }
 
 export interface VerifyOptions {
