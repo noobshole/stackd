@@ -3,6 +3,7 @@ import { BRANDS, ISSUERS, MAX_PCT_BACK, getCluster } from '@stackd/solana';
 import { Logo } from '@/components/ui/Logo';
 import { FooterLinks, ISSUER_DISCLAIMER } from '@/components/layout/SiteFooter';
 import { BrandMark } from '@/components/ui/primitives';
+import { BaseStatus } from '@/components/landing/BaseStatus';
 
 const STEPS = [
   {
@@ -18,7 +19,7 @@ const STEPS = [
   {
     n: '03',
     title: 'Shares land in your wallet',
-    body: 'Tokenized stock transfers from our treasury to your Solana address. You hold it directly — Stackd never custodies anything.',
+    body: 'Tokenized stock transfers from our treasury to your wallet address. You hold it directly — Stackd never custodies anything.',
   },
 ];
 
@@ -53,7 +54,7 @@ export default function LandingPage() {
 
               <p className="mt-6 max-w-lg text-base leading-relaxed text-ink-muted">
                 Upload a receipt and get real tokenized shares back — up to {MAX_PCT_BACK}% of
-                every purchase, sent straight to your Solana wallet. Not points, and not a token
+                every purchase, sent straight to your wallet. Not points, and not a token
                 we print. Actual equity exposure, collateralised 1:1 and issued by{' '}
                 {ISSUERS.join(' and ')}.
               </p>
@@ -68,7 +69,8 @@ export default function LandingPage() {
               </div>
 
               <p className="mt-5 text-xs text-ink-subtle">
-                Non-custodial · Solana {getCluster()} · No account to create
+                Non-custodial · Solana {getCluster()}
+                <BaseStatus /> · No account to create
               </p>
             </div>
 
@@ -145,7 +147,7 @@ export default function LandingPage() {
                 />
                 <Fact
                   term="The reward is never something we print"
-                  detail="Your cashback is a tokenized share Stackd buys and holds — we cannot mint it, inflate it, or decide what it's worth. The core reward never depends on a token we control."
+                  detail="Your cashback is a real tokenized share Stackd buys and holds — we cannot mint it, inflate it, or decide what it's worth. Test payouts on Base Sepolia use Stackd test tokens, which have no value."
                 />
                 <Fact
                   term="Verified in seconds"

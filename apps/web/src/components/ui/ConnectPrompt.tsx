@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/ui/primitives';
 /** Shown on any DApp page that needs an address before it can show anything. */
 export function ConnectPrompt({
   title = 'Connect a wallet',
-  body = 'Stackd reads your xStock balances straight from Solana. Connect Phantom, Backpack or Solflare to see what you hold.',
+  body = 'Stackd reads your xStock balances straight from Solana. Connect a Solana wallet, such as Phantom or Solflare, to see what you hold.',
 }: {
   title?: string;
   body?: string;

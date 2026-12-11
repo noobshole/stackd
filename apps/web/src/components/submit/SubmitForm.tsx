@@ -18,6 +18,7 @@ import {
 import { ConnectPrompt } from '@/components/ui/ConnectPrompt';
 import { BrandMark, SectionHeader } from '@/components/ui/primitives';
 import { PayoutDestination } from '@/components/submit/PayoutDestination';
+import { useReportPayoutChain } from '@/components/layout/payout-chain';
 import { BASE_BRANDS, BASE_BRAND_NAMES } from '@/lib/base-brands';
 import { formatMoney, formatTokenAmount, formatUsd } from '@/lib/format';
 
@@ -73,6 +74,7 @@ export function SubmitForm() {
     params.get('chain') === 'base' ? 'base' : 'solana',
   );
   const chain: PayoutChain = baseNetwork ? chainChoice : 'solana';
+  useReportPayoutChain(chain);
   const [baseInput, setBaseInput] = useState('');
   const [notUsPerson, setNotUsPerson] = useState(false);
   const baseAddress = chain === 'base' ? parseBaseAddress(baseInput) : null;
@@ -228,6 +230,37 @@ export function SubmitForm() {
   const shares =
     result?.cashbackUsd != null && price ? result.cashbackUsd / price : null;
 
+  const brandList = (
+    <section className="card p-5">
+      <h2 className="text-sm font-medium text-ink">
+        {chain === 'base' ? 'Brands paid on Base' : 'Supported brands'}
+      </h2>
+      {chain === 'base' && (
+        <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+          {baseNetwork === 'sepolia'
+            ? `On the Base Sepolia test network, Stackd pays ${BASE_BRAND_NAMES} receipts in Stackd test tokens. They have no value and are not issued by Coinbase. Other brands pay on Solana.`
+            : `On Base, Stackd pays ${BASE_BRAND_NAMES} receipts in Coinbase Tokenized Stocks. Other brands pay on Solana.`}
+        </p>
+      )}
+      <ul className="mt-3 grid grid-cols-2 gap-2">
+        {(chain === 'base'
+          ? BASE_BRANDS
+          : BRANDS.map((b) => ({ brand: b, ticker: null }))
+        ).map(({ brand: b, ticker }) => (
+          <li key={b.slug} className="flex items-center gap-2.5 rounded-lg bg-sunken px-3 py-2">
+            <BrandMark brand={b} size={26} />
+            <span className="min-w-0">
+              <span className="block truncate text-xs text-ink">{b.name}</span>
+              <span className="num block text-2xs text-ink-muted">
+                {b.pctBack}% back{ticker ? ` · ${baseTokenLabel(ticker, baseNetwork)}` : ''}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+
   return (
     <>
       <SectionHeader
@@ -239,6 +272,9 @@ export function SubmitForm() {
         {/* --- Upload --- */}
         <div className="space-y-4">
           {destination}
+
+          {/* On Base only two brands pay: say so before the upload, not after it. */}
+          {chain === 'base' && brandList}
 
           <section className="card p-5">
             <h2 className="text-sm font-medium text-ink">Your receipt</h2>
@@ -335,7 +371,13 @@ export function SubmitForm() {
                       strokeLinejoin="round"
                     />
                   </svg>
-                  <span className="text-sm text-ink">Drop a receipt or browse</span>
+                  {/* Touch screens can't drop a file, but they can take a photo. */}
+                  <span className="text-sm text-ink [@media(pointer:coarse)]:hidden">
+                    Drop a receipt or browse
+                  </span>
+                  <span className="hidden text-sm text-ink [@media(pointer:coarse)]:inline">
+                    Take a photo or choose a file
+                  </span>
                   <span className="text-xs text-ink-subtle">
                     JPG, PNG, PDF or receipt email (.eml) · up to 4 MB
                   </span>
@@ -355,34 +397,7 @@ export function SubmitForm() {
             {requestError && <p className="mt-2.5 text-xs text-loss">{requestError}</p>}
           </section>
 
-          <section className="card p-5">
-            <h2 className="text-sm font-medium text-ink">
-              {chain === 'base' ? 'Brands paid on Base' : 'Supported brands'}
-            </h2>
-            {chain === 'base' && (
-              <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                {baseNetwork === 'sepolia'
-                  ? `On the Base Sepolia test network, Stackd pays ${BASE_BRAND_NAMES} receipts in Stackd test tokens. They have no value and are not issued by Coinbase. Other brands pay on Solana.`
-                  : `On Base, Stackd pays ${BASE_BRAND_NAMES} receipts in Coinbase Tokenized Stocks. Other brands pay on Solana.`}
-              </p>
-            )}
-            <ul className="mt-3 grid grid-cols-2 gap-2">
-              {(chain === 'base'
-                ? BASE_BRANDS
-                : BRANDS.map((b) => ({ brand: b, ticker: null }))
-              ).map(({ brand: b, ticker }) => (
-                <li key={b.slug} className="flex items-center gap-2.5 rounded-lg bg-sunken px-3 py-2">
-                  <BrandMark brand={b} size={26} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs text-ink">{b.name}</span>
-                    <span className="num block text-2xs text-ink-muted">
-                      {b.pctBack}% back{ticker ? ` · ${baseTokenLabel(ticker, baseNetwork)}` : ''}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {chain !== 'base' && brandList}
         </div>
 
         {/* --- Result rail --- */}

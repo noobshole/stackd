@@ -7,6 +7,8 @@ import { getCluster } from '@stackd/solana';
 import { Logo } from '@/components/ui/Logo';
 import { FooterLinks, ISSUER_DISCLAIMER } from '@/components/layout/SiteFooter';
 import { WalletButton } from '@/components/wallet/WalletButton';
+import { PayoutChainProvider, useHeaderChain } from '@/components/layout/payout-chain';
+import { useBaseNetwork } from '@/hooks/useBaseNetwork';
 import {
   BrandsIcon,
   CloseIcon,
@@ -22,6 +24,14 @@ const NAV = [
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <PayoutChainProvider>
+      <AppFrame>{children}</AppFrame>
+    </PayoutChainProvider>
+  );
+}
+
+function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -29,6 +39,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);
+
+  // Escape closes the drawer, as it would any other sheet.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
 
   // Lock the page behind the drawer so the sheet scrolls, not the app.
   useEffect(() => {
@@ -81,10 +101,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <NetworkChip />
-            <WalletButton />
-          </div>
+          <HeaderWallet />
         </header>
 
         <main className="flex-1 px-4 py-7 sm:px-6 lg:px-8">
@@ -164,6 +181,34 @@ function SidebarContent({ pathname, onClose }: { pathname: string; onClose?: () 
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * The header's right side. While the submit page pays on Base, the Solana wallet
+ * button would connect the wrong wallet, so the header names the Base network
+ * instead: the Base address is entered on the page itself.
+ */
+function HeaderWallet() {
+  const chain = useHeaderChain();
+  const { network } = useBaseNetwork();
+  if (chain === 'base' && network) {
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5
+                   text-2xs font-medium text-ink-muted"
+        title="Paying on Base: enter your Base address on the page."
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
+        {network === 'sepolia' ? 'Base Sepolia' : 'Base'}
+      </span>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <NetworkChip />
+      <WalletButton />
+    </div>
   );
 }
 

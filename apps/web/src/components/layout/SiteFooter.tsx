@@ -26,7 +26,7 @@ function XIcon() {
 
 export function FooterLinks({ className = '' }: { className?: string }) {
   return (
-    <nav className={`flex flex-wrap items-center gap-x-5 gap-y-2 ${className}`}>
+    <nav className={`flex flex-wrap items-center gap-x-5 ${className}`}>
       {FOOTER_LINKS.map((link) =>
         'external' in link && link.external ? (
           <a
@@ -34,7 +34,7 @@ export function FooterLinks({ className = '' }: { className?: string }) {
             href={link.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs text-ink-muted transition-colors hover:text-ink"
+            className="inline-flex min-h-10 items-center text-xs text-ink-muted transition-colors hover:text-ink"
           >
             {link.label}
           </a>
@@ -42,7 +42,7 @@ export function FooterLinks({ className = '' }: { className?: string }) {
           <Link
             key={link.href}
             href={link.href}
-            className="text-xs text-ink-muted transition-colors hover:text-ink"
+            className="inline-flex min-h-10 items-center text-xs text-ink-muted transition-colors hover:text-ink"
           >
             {link.label}
           </Link>
@@ -54,7 +54,7 @@ export function FooterLinks({ className = '' }: { className?: string }) {
         rel="noopener noreferrer"
         aria-label="Stackd on X"
         title="Stackd on X"
-        className="text-ink-muted transition-colors hover:text-ink"
+        className="-mx-3 inline-flex h-10 w-10 items-center justify-center text-ink-muted transition-colors hover:text-ink"
       >
         <XIcon />
       </a>
@@ -63,6 +63,7 @@ export function FooterLinks({ className = '' }: { className?: string }) {
 }
 
 export const ISSUER_DISCLAIMER =
-  'Tokenized shares are issued by Backed Finance and Backpack Securities. Stackd is not a ' +
-  'broker-dealer and does not provide investment advice. Tokenized equities carry risk, ' +
-  'including loss of principal.';
+  'Tokenized shares are issued by Backed Finance and Backpack Securities on Solana, and by ' +
+  "Coinbase on Base. Test tokens on Base Sepolia are Stackd's own and have no value. " +
+  'Stackd is not a broker-dealer and does not provide investment advice. Tokenized ' +
+  'equities carry risk, including loss of principal.';
