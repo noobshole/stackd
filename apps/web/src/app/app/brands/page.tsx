@@ -19,7 +19,7 @@ export default function BrandsPage() {
     <>
       <SectionHeader
         title="Brands"
-        description="Every payout is a real tokenized share, issued by Backed Finance or Backpack Securities and collateralised 1:1 by the underlying stock — not points."
+        description="On Solana, every payout is a tokenized share issued by Backed Finance or Backpack Securities and collateralized 1:1 by the underlying stock. Not points."
       />
 
       <div className="card mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
@@ -130,8 +130,8 @@ export default function BrandsPage() {
 
       <div className="mt-6">
         <Note>
-          Rates apply to the receipt total before tax and tips. Three receipts per wallet per day.
-          More brands land after the MVP set proves out.
+          Rates apply to the total you paid. Three receipts per wallet per day. A brand is added
+          once its tokenized stock has a live market, so every listed reward can be paid.
         </Note>
       </div>
     </>

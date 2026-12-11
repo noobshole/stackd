@@ -132,8 +132,8 @@ export default function PrivacyPage() {
           with repeated or automated submissions.
         </p>
         <p>
-          We also count receipts in aggregate — how many wallets come back for a second claim, or
-          how many receipts arrived for a brand while its payouts were paused, for example — to
+          We also count receipts in aggregate, for example how many wallets come back for a second
+          claim, or how many receipts arrived for a brand while its payouts were paused, to
           learn whether Stackd works and which brands to restock. Those figures are totals and never identify a
           person or a wallet. Nothing is used for advertising or profiling, and nothing is sold.
         </p>
@@ -227,11 +227,11 @@ export default function PrivacyPage() {
 
       <LegalSection n={7} title="Your choices">
         <p>
-          The simplest control is not submitting a receipt — nothing is collected until you do. You
+          The simplest control is not submitting a receipt: nothing is collected until you do. You
           can ask what we hold about an address, or ask us to delete it, and we will do what is
           technically possible. Two limits are worth stating plainly: blockchain transactions
           cannot be deleted by anyone, and we keep receipt fingerprints so a deleted receipt cannot
-          be re-claimed.
+          be claimed again.
         </p>
       </LegalSection>
 

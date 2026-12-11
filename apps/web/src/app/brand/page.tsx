@@ -11,7 +11,7 @@ import { LogoMark } from '@/components/ui/Logo';
 
 export const metadata: Metadata = {
   title: 'Brand kit',
-  description: 'Stackd logo, colours, typography and usage rules.',
+  description: 'Stackd logo, colors, typography and usage rules.',
 };
 
 const NEUTRALS = [
@@ -54,13 +54,13 @@ export default function BrandPage() {
   return (
     <PageShell
       title="Brand kit"
-      intro="Everything needed to show Stackd correctly in a deck, an article or a token list. Take what you need — no permission required, as long as the rules at the bottom are respected."
+      intro="Everything needed to show Stackd correctly in a deck, an article or a token list. Take what you need. No permission is required, as long as you follow the rules at the bottom."
     >
       {/* --- Logo --- */}
       <section>
         <h2 className="text-base font-medium text-ink">Logo</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-muted">
-          An S built from stacked ribbons — receipts piling up — capped by an indigo bar: the
+          An S built from stacked ribbons, like receipts piling up, capped by an indigo bar: the
           share you end up owning. The wordmark is Fraunces 600 italic. On navy or any dark
           background the ribbons turn white; the indigo bar never changes.
         </p>
@@ -125,7 +125,7 @@ export default function BrandPage() {
           <div className="card p-5">
             <p className="label-caps">Fraunces · logo and hero only</p>
             <p className="mt-3 font-display text-[1.75rem] font-light italic leading-tight text-ink">
-              Own a piece of them.
+              Get paid in the brand&apos;s stock.
             </p>
             <p className="mt-3 text-xs leading-relaxed text-ink-muted">
               Italic only: 600 for the wordmark, 300 for the landing headline. Never for interface
@@ -145,13 +145,13 @@ export default function BrandPage() {
               <li>Use the supplied SVGs and keep their proportions.</li>
               <li>Leave clear space around the logo of at least the height of the indigo bar.</li>
               <li>Use the light logomark on navy or any dark background.</li>
-              <li>Call it &ldquo;Stackd&rdquo; — one word, capital S, no trailing &ldquo;e&rdquo;.</li>
+              <li>Call it &ldquo;Stackd&rdquo;: one word, capital S, no &ldquo;e&rdquo;.</li>
             </ul>
           </div>
           <div className="card p-5">
             <p className="text-sm font-medium text-ink">Please don&apos;t</p>
             <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ink-muted">
-              <li>Recolour, rotate, stretch or add effects to the mark.</li>
+              <li>Recolor, rotate, stretch or add effects to the mark.</li>
               <li>Set the wordmark in another typeface.</li>
               <li>Use the logo to suggest a partnership or endorsement.</li>
               <li>Present Stackd as a broker, an exchange, or a source of investment advice.</li>
@@ -163,7 +163,7 @@ export default function BrandPage() {
           <p className="text-sm font-medium text-ink">About the {BRANDS.length} retail brands</p>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
             Stackd ships no third-party logos. Each brand appears as a lettered tile in its own
-            colour, because those logos belong to their owners and Stackd has no licence to use
+            color, because those logos belong to their owners and Stackd has no license to use
             them. Their names appear only to say which receipts are supported, and none of these
             companies is affiliated with, or has endorsed, Stackd.
           </p>

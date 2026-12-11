@@ -9,17 +9,17 @@ const STEPS = [
   {
     n: '01',
     title: 'Snap the receipt',
-    body: 'Photograph any receipt from a launch brand, paper or screenshot. Got it by email? Upload the email itself.',
+    body: 'Photograph a receipt from a supported brand, on paper or as a screenshot. Got it by email? Upload the email itself.',
   },
   {
     n: '02',
     title: 'We check it',
-    body: "Claude pulls the merchant, total and date, and flags anything edited or generated. A receipt email is checked against the store's own signature, so a fake fails outright. No review queue.",
+    body: "Claude reads the merchant, total and date, and flags anything edited or generated. A receipt email is checked against the store's own signature, so a fake one fails outright. There's no review queue.",
   },
   {
     n: '03',
     title: 'Shares land in your wallet',
-    body: 'Tokenized stock transfers from our treasury to your wallet address. You hold it directly — Stackd never custodies anything.',
+    body: 'Tokenized stock goes from our treasury straight to your wallet address. You hold it yourself: Stackd never holds anything for you.',
   },
 ];
 
@@ -43,20 +43,20 @@ export default function LandingPage() {
         <section className="mx-auto w-full max-w-6xl px-5 pb-16 pt-10 sm:px-8 sm:pt-16">
           <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr]">
             <div className="animate-fade-up">
-              <p className="label-caps">Cashback that compounds</p>
+              <p className="label-caps">Receipt cashback, paid in stock</p>
 
               {/* Fraunces 300 italic — the hero and the logo, nowhere else. */}
               <h1 className="mt-4 font-display text-[2.6rem] font-light italic leading-[1.08] tracking-tight text-ink sm:text-[3.6rem]">
-                Spend at the brands you love.
+                Send a receipt.
                 <br />
-                Own a piece of them.
+                Get paid in the brand&apos;s stock.
               </h1>
 
               <p className="mt-6 max-w-lg text-base leading-relaxed text-ink-muted">
-                Upload a receipt and get real tokenized shares back — up to {MAX_PCT_BACK}% of
-                every purchase, sent straight to your wallet. Not points, and not a token
-                we print. Actual equity exposure, collateralised 1:1 and issued by{' '}
-                {ISSUERS.join(' and ')}.
+                Upload a receipt from a supported brand and get up to {MAX_PCT_BACK}% of it back as
+                that company&apos;s tokenized stock, sent to your own wallet. Not points, and not a
+                token we print. On Solana the tokens are issued by {ISSUERS.join(' and ')} and
+                collateralized 1:1 by the underlying shares.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -83,7 +83,7 @@ export default function LandingPage() {
           <div className="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <h2 className="text-lg font-medium text-ink">
-                {BRANDS.length} brands at launch
+                Supported brands
               </h2>
               <Link
                 href="/app/brands"
@@ -139,7 +139,7 @@ export default function LandingPage() {
               <dl className="grid gap-6 sm:grid-cols-2">
                 <Fact
                   term="Real tokenized equity"
-                  detail="Tokens are issued by Backed Finance and Backpack Securities and collateralised 1:1 by the underlying share. Your MCDx tracks McDonald's because it is backed by McDonald's."
+                  detail="The tokens are issued by Backed Finance and Backpack Securities and collateralized 1:1 by the underlying shares. Your MCDx tracks McDonald's because it is backed by McDonald's shares."
                 />
                 <Fact
                   term="Yours, not ours"
@@ -147,11 +147,11 @@ export default function LandingPage() {
                 />
                 <Fact
                   term="The reward is never something we print"
-                  detail="Your cashback is a real tokenized share Stackd buys and holds — we cannot mint it, inflate it, or decide what it's worth. Test payouts on Base Sepolia use Stackd test tokens, which have no value."
+                  detail="Your cashback is a tokenized share that Stackd buys and holds. We can't mint it, inflate it or decide what it's worth. Test payouts on Base Sepolia use Stackd test tokens, which have no value."
                 />
                 <Fact
                   term="Verified in seconds"
-                  detail="Claude reads the receipt and checks it for tampering the moment you upload. No approval queue."
+                  detail="Claude reads the receipt and checks it for tampering as soon as you upload it. No approval queue."
                 />
               </dl>
             </div>

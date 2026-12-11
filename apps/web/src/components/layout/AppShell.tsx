@@ -166,10 +166,10 @@ function SidebarContent({ pathname, onClose }: { pathname: string; onClose?: () 
       <div className="px-3 pb-5">
         <div className="rounded-xl bg-sidebar-hover px-3.5 py-3.5">
           <p className="text-2xs font-medium uppercase tracking-label text-sidebar-heading">
-            Cashback, but it compounds
+            Cashback in stock
           </p>
           <p className="mt-1.5 text-xs leading-relaxed text-sidebar-text">
-            Every receipt pays out in real tokenized shares of the brand you shopped at.
+            Each receipt pays out in tokenized shares of the brand you bought from.
           </p>
           <Link
             href="/app/submit"

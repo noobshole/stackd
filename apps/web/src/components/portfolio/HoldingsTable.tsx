@@ -77,7 +77,7 @@ export function HoldingsTable({
                   {row.priceSource === 'underlying' && (
                     <sup
                       className="ml-0.5 cursor-help text-primary"
-                      title="No on-chain liquidity for this xStock yet — showing the underlying share price."
+                      title="No onchain liquidity for this xStock yet, so this shows the underlying share price."
                     >
                       †
                     </sup>

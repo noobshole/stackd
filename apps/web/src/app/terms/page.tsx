@@ -15,7 +15,7 @@ import { BASE_BRAND_NAMES, BASE_TEST_BRAND_NAMES } from '@/lib/base-brands';
  * rather than guessed at.
  */
 
-const UPDATED = '2026-12-11';
+const UPDATED = '2026-12-12';
 const CONTACT = 'https://github.com/noobshole/stackd/issues';
 
 export const metadata: Metadata = {
@@ -37,11 +37,11 @@ export default function TermsPage() {
           genuine. You can also upload the receipt email the brand sent you, as the original .eml
           file: then the brand&apos;s own email signature (DKIM) proves it genuine, and Claude only
           reads it. If it passes, Stackd transfers tokenized shares of that brand from its treasury
-          to the Solana or Base address you provided — up to {MAX_PCT_BACK}% of the receipt total,
+          to the Solana or Base address you provided, up to {MAX_PCT_BACK}% of the receipt total,
           depending on the brand.
         </p>
         <p>
-          On Base, Stackd pays {BASE_BRAND_NAMES} receipts, in Coinbase Tokenized Stocks. Other
+          On Base, Stackd pays {BASE_BRAND_NAMES} receipts in Coinbase Tokenized Stocks. Other
           brands pay on Solana. A receipt is paid on one chain only: you choose which before you
           send it.
         </p>
@@ -72,8 +72,8 @@ export default function TermsPage() {
         <p>
           Stackd is not a broker, dealer, exchange, bank or investment adviser, and nothing here is
           investment advice or a recommendation to buy or hold anything. The tokenized shares are
-          issued by third parties — on Solana Backed Finance and Backpack Securities, on Base
-          Coinbase — under their own terms, and their availability may be restricted where you
+          issued by third parties under their own terms: on Solana by Backed Finance and Backpack
+          Securities, and on Base by Coinbase. Their availability may be restricted where you
           live. Coinbase Tokenized Stocks are offered only in eligible jurisdictions outside the
           US. Check the issuer&apos;s terms before you use Stackd.
         </p>
@@ -109,7 +109,7 @@ export default function TermsPage() {
             Receipts must be dated within the last 14 days, and not in the future. Dates are
             compared in UTC, with a day of allowance for time zones.
           </li>
-          <li>Receipts totalling over $1,000 are held for manual review.</li>
+          <li>Receipts totaling over $1,000 are refused.</li>
           <li>
             Online orders shown as screenshots or PDFs earn cashback on up to $100 of the order
             total.
@@ -132,7 +132,7 @@ export default function TermsPage() {
             signature.
           </li>
           <li>
-            Images labelled as AI-generated, or saved from photo-editing software, are refused.
+            Images labeled as AI-generated, or saved from photo-editing software, are refused.
             Upload the original photo or screenshot.
           </li>
           <li>
@@ -154,7 +154,7 @@ export default function TermsPage() {
           <li>
             The number of shares depends on the share price at the moment of payout, so the figure
             you are shown before claiming is an estimate. The price is checked against two
-            sources: on Solana the on-chain market price, on Base a Chainlink price feed, each
+            sources: on Solana the onchain market price, on Base a Chainlink price feed, each
             against the listed share price. Where they differ, the higher is used. If they differ
             by too much to trust either, the payout waits and your receipt stays claimable. On
             Base&apos;s test network, a stock with no Chainlink feed on Base is priced from the listed

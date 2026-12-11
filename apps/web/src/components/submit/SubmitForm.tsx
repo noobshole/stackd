@@ -298,8 +298,8 @@ export function SubmitForm() {
           <section className="card p-5">
             <h2 className="text-sm font-medium text-ink">Your receipt</h2>
             <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-              Any receipt from a supported brand. The merchant and total are read for you — nothing
-              to type in.
+              Any receipt from a supported brand. The merchant and total are read for you, so there&apos;s
+              nothing to type in.
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
               <span className="font-medium text-ink">Got the receipt by email?</span> Upload the email
@@ -618,7 +618,7 @@ function Result({
 
       {chain === 'solana' && !priceKnown && (
         <p className="mt-2 text-2xs leading-relaxed text-ink-subtle">
-          Share count pending — no live price for {result.ticker} right now.
+          Share count pending: no live price for {result.ticker} right now.
         </p>
       )}
     </>

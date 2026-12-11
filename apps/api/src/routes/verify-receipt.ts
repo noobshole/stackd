@@ -475,7 +475,7 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
 
   if (amountUsd > MAX_RECEIPT_USD) {
     res.status(200).json(
-      rejection(`Receipts over $${MAX_RECEIPT_USD.toLocaleString('en-US')} need manual review.`, {
+      rejection(`Receipts over $${MAX_RECEIPT_USD.toLocaleString('en-US')} aren't accepted.`, {
         ...seen,
         ...fx,
       }),

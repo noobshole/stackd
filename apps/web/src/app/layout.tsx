@@ -22,15 +22,15 @@ const fraunces = Fraunces({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Stackd — turn receipts into equity',
+    default: 'Stackd: receipt cashback, paid in stock',
     template: '%s · Stackd',
   },
   description:
-    "Upload a receipt from McDonald's, Amazon, Nike, Costco and more, and get real tokenized shares back on Solana. Up to 4% of every purchase, in stock.",
+    "Upload a receipt from McDonald's, Amazon, Nike, Costco and more, and get tokenized shares of the brand back. Up to 4% of every purchase, paid in stock.",
   openGraph: {
-    title: 'Stackd — turn receipts into equity',
+    title: 'Stackd: receipt cashback, paid in stock',
     description:
-      'Cashback that compounds. Upload a receipt, receive tokenized shares of the brand you just shopped at.',
+      'Upload a receipt and get tokenized shares of the brand you bought from, sent to your own wallet.',
     type: 'website',
   },
   icons: {

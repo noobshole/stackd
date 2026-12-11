@@ -112,9 +112,9 @@ function Portfolio() {
       {usesUnderlyingPrice && (
         <div className="mt-4">
           <Note>
-            † Some of your xStocks have no meaningful on-chain liquidity yet, so Jupiter returns no
-            routed price. Those rows show the underlying listed share price instead — what the
-            token is a claim on, not what it would fetch on a DEX right now.
+            † Some of your xStocks have no meaningful onchain liquidity yet, so Jupiter returns no
+            routed price. Those rows show the underlying listed share price instead: what the
+            token is a claim on, not what it would sell for on a DEX right now.
           </Note>
         </div>
       )}
