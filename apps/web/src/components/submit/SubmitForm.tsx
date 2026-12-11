@@ -23,7 +23,7 @@ import { ConnectPrompt } from '@/components/ui/ConnectPrompt';
 import { BrandMark, SectionHeader } from '@/components/ui/primitives';
 import { PayoutDestination } from '@/components/submit/PayoutDestination';
 import { useReportPayoutChain } from '@/components/layout/payout-chain';
-import { BASE_BRANDS, BASE_BRAND_NAMES } from '@/lib/base-brands';
+import { baseBrandNames, baseBrands } from '@/lib/base-brands';
 import { formatMoney, formatTokenAmount, formatUsd } from '@/lib/format';
 
 /** The brand behind a result: its Solana xStock ticker, or its Base stock's. */
@@ -238,6 +238,10 @@ export function SubmitForm() {
   const shares =
     result?.cashbackUsd != null && price ? result.cashbackUsd / price : null;
 
+  // Which brands Base pays depends on the network: McDonald's is test-network only.
+  const paidOnBase = baseBrands(baseNetwork ?? 'mainnet');
+  const paidOnBaseNames = baseBrandNames(baseNetwork ?? 'mainnet');
+
   const brandList = (
     <section className="card p-5">
       <h2 className="text-sm font-medium text-ink">
@@ -246,13 +250,13 @@ export function SubmitForm() {
       {chain === 'base' && (
         <p className="mt-1 text-xs leading-relaxed text-ink-muted">
           {baseNetwork === 'sepolia'
-            ? `On the Base Sepolia test network, Stackd pays ${BASE_BRAND_NAMES} receipts in Stackd test tokens. They have no value and are not issued by Coinbase. Other brands pay on Solana.`
-            : `On Base, Stackd pays ${BASE_BRAND_NAMES} receipts in Coinbase Tokenized Stocks. Other brands pay on Solana.`}
+            ? `On the Base Sepolia test network, Stackd pays ${paidOnBaseNames} receipts in Stackd test tokens. They have no value and are not issued by Coinbase. Other brands pay on Solana.`
+            : `On Base, Stackd pays ${paidOnBaseNames} receipts in Coinbase Tokenized Stocks. Other brands pay on Solana.`}
         </p>
       )}
       <ul className="mt-3 grid grid-cols-2 gap-2">
         {(chain === 'base'
-          ? BASE_BRANDS
+          ? paidOnBase
           : BRANDS.map((b) => ({ brand: b, ticker: null }))
         ).map(({ brand: b, ticker }) => (
           <li key={b.slug} className="flex items-center gap-2.5 rounded-lg bg-sunken px-3 py-2">

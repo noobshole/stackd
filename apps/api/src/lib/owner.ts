@@ -20,7 +20,7 @@
 import { BRANDS, BRAND_BY_SLUG } from '@stackd/solana';
 import {
   b20Abi,
-  baseStock,
+  baseStockOn,
   baseTokenLabel,
   tokenAddressFor,
   type BaseNetwork,
@@ -171,10 +171,13 @@ export async function ownerStatusFor(
   };
 }
 
-/** The stocks Owner status covers: Stackd brands with a Base stock, in brand-list order. */
-export function ownerStocks(): BaseStock[] {
+/**
+ * The stocks Owner status covers: Stackd brands with a Base stock paid on
+ * `network`, in brand-list order.
+ */
+export function ownerStocks(network: BaseNetwork): BaseStock[] {
   return BRANDS.flatMap((b) => {
-    const stock = baseStock(b.slug);
+    const stock = baseStockOn(b.slug, network);
     return stock ? [stock] : [];
   });
 }

@@ -40,7 +40,14 @@ import { randomUUID } from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
 import { PublicKey } from '@solana/web3.js';
-import { baseStock, baseTokenLabel, getBaseNetwork, parseBaseAddress, type BaseStock } from '@stackd/base';
+import {
+  baseStockOn,
+  baseTokenLabel,
+  getBaseNetwork,
+  parseBaseAddress,
+  type BaseNetwork,
+  type BaseStock,
+} from '@stackd/base';
 import { BRANDS, type Brand } from '@stackd/solana';
 import { DuplicateReceiptError } from '@stackd/solana/server';
 import { checkBaseStock } from '../lib/base-stock.js';
@@ -88,11 +95,14 @@ const MAX_RECEIPT_USD = positiveNumberEnv('MAX_RECEIPT_USD', 1000);
 
 const DUPLICATE_REASON = 'This receipt has already been claimed.';
 
-/** The brands that can pay on Base: those with a Base stock. "Apple and Amazon". */
-const BASE_BRAND_NAMES = (() => {
-  const names = BRANDS.filter((b) => baseStock(b.slug)).map((b) => b.name);
+/**
+ * The brands Stackd pays on Base `network`: those with a Base stock paid there.
+ * "McDonald's, Amazon and Apple" on the test network.
+ */
+function baseBrandNames(network: BaseNetwork): string {
+  const names = BRANDS.filter((b) => baseStockOn(b.slug, network)).map((b) => b.name);
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join('');
-})();
+}
 
 class UnsupportedTypeError extends Error {}
 
@@ -488,16 +498,17 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  // On Base, only brands with a Base stock can pay. The receipt itself is
-  // fine, so the attempt is handed back for a Solana claim instead.
+  // On Base, only brands with a Base stock paid on this network can pay. The
+  // receipt itself is fine, so the attempt is handed back for a Solana claim.
   let baseTarget: BaseStock | null = null;
   if (chain === 'base') {
-    baseTarget = baseStock(match.brand.slug) ?? null;
+    const network = getBaseNetwork() ?? 'mainnet';
+    baseTarget = baseStockOn(match.brand.slug, network) ?? null;
     if (!baseTarget) {
       await guards.releaseAttempt(attempt.token);
       res.status(200).json(
         rejection(
-          `${match.brand.name} receipts pay out on Solana. On Base, Stackd pays ${BASE_BRAND_NAMES} receipts.`,
+          `${match.brand.name} receipts pay out on Solana. On Base, Stackd pays ${baseBrandNames(network)} receipts.`,
           {
             ...seen,
             ...fx,

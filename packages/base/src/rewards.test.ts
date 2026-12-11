@@ -17,6 +17,7 @@ import {
   type TxOutcome,
 } from './rewards';
 import { baseStock } from './stocks';
+import { SEPOLIA_TOKENS } from './sepolia-tokens';
 
 const NOW = 1_800_000_000;
 const SECRET = 'f'.repeat(64);
@@ -194,6 +195,28 @@ describe('test_send_b20_reward', () => {
     await sendB20Reward(PARAMS, h.deps);
     const expected = BigInt(Math.floor((0.4 / 210) * 1e12)) * 1_000_000n;
     assert.equal(h.submitted[0].rawAmount, expected);
+  });
+
+  it('pays a stock without a feed on Sepolia from the underlying price, never reading a feed', async () => {
+    const h = harness({ underlying: 250 });
+    let feedReads = 0;
+    h.deps.network = 'sepolia';
+    h.deps.readFeedRound = async () => {
+      feedReads++;
+      return feedAt(200);
+    };
+    await sendB20Reward({ ...PARAMS, stock: 'MCDc' }, h.deps);
+    assert.equal(feedReads, 0);
+    assert.equal(h.submitted[0].token, SEPOLIA_TOKENS.MCDc);
+    assert.equal(h.submitted[0].rawAmount, 1_600_000_000_000_000n); // $0.40 at $250
+  });
+
+  it('refuses a stock without a feed on mainnet before claiming anything', async () => {
+    const h = harness({ underlying: 250 });
+    await assert.rejects(sendB20Reward({ ...PARAMS, stock: 'MCDc' }, h.deps), /MCDc is not paid on Base yet/);
+    assert.equal(h.submitted.length, 0);
+    assert.ok(!h.events.includes('claim'));
+    assert.deepEqual(h.budgetCalls, []);
   });
 
   it('falls back to the underlying price when the feed is stale', async () => {

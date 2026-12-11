@@ -67,20 +67,23 @@ async function main(): Promise<void> {
         client.readContract({ ...at, functionName: 'policyId', args: [TRANSFER_EXECUTOR_POLICY] }),
         client.readContract({ ...at, functionName: 'effectiveAt' }).catch(() => null),
       ]);
-      const round = await readFeedRound(client, stock.feed);
+      // A stock without a feed is paid on the test network only, so it needs none here.
+      const round = stock.feed ? await readFeedRound(client, stock.feed) : null;
       const price = feedPriceUsd(round, nowS);
 
       const open = (await Promise.all([admits(sender), admits(receiver), admits(executor)])).every(Boolean);
 
       const symbolOk = symbol === stock.ticker;
-      if (!symbolOk || paused || price == null || !open) problems++;
+      if (!symbolOk || paused || (stock.feed && price == null) || !open) problems++;
 
       const policies = [sender, receiver, executor].some((p) => p !== 0n)
         ? `policies ${sender}/${receiver}/${executor} (sender/receiver/executor), ` +
           (open ? 'a new wallet passes' : 'A NEW WALLET IS REFUSED: allowlist, payouts cannot reach ordinary wallets')
         : 'no transfer policies';
       const change = effectiveAt && effectiveAt > 0n ? `, multiplier change at ${new Date(Number(effectiveAt) * 1000).toISOString()}` : '';
-      const feed = round
+      const feed = !stock.feed
+        ? "no Chainlink feed on Base: paid on Base Sepolia only"
+        : round
         ? `feed $${(Number(round.answer) / 10 ** round.decimals).toFixed(2)} (${ago(nowS - Number(round.updatedAt))} old${price == null ? ', STALE' : ''})`
         : 'feed UNREADABLE';
 

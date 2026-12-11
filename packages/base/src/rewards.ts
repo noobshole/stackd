@@ -40,7 +40,7 @@ import {
   tokenPriceFromUnderlying,
   type FeedRound,
 } from './prices';
-import { baseStock, baseTokenLabel, tokenAddressFor, type BaseStock } from './stocks';
+import { baseStock, baseTokenLabel, paysOn, tokenAddressFor, type BaseStock } from './stocks';
 import { getBaseClients, getBasePriceClient, getBaseTreasury, requireBaseNetwork } from './treasury';
 
 /**
@@ -186,6 +186,9 @@ export async function sendB20Reward(
 
   const stock = baseStock(params.stock);
   if (!stock) throw new B20RewardError(`${params.stock} is not a Base stock Stackd pays out.`);
+  if (!paysOn(stock, deps.network)) {
+    throw new B20RewardError(`${stock.ticker} is not paid on Base yet; nothing was sent. Your receipt stays claimable.`);
+  }
   const recipient = parseBaseAddress(recipientWallet);
   if (!recipient) throw new B20RewardError('That is not a Base address Stackd can pay.');
   const token = tokenAddressFor(stock, deps.network);
@@ -230,8 +233,10 @@ export async function sendB20Reward(
 
     // 3. Two price sources. The feed is always the brand's mainnet feed: a
     // Sepolia stand-in has no market of its own and is priced as the real stock.
+    // A stock without a feed is paid on Sepolia only (paysOn above), from the
+    // listed share price alone.
     const [round, underlyingUsd] = await Promise.all([
-      deps.readFeedRound(stock.feed),
+      stock.feed ? deps.readFeedRound(stock.feed) : Promise.resolve(null),
       deps.fetchUnderlyingUsd(stock, AbortSignal.timeout(PRICE_TIMEOUT_MS)).catch(() => null),
     ]);
     const price = guardedPriceUsd([

@@ -18,7 +18,7 @@ const SINKS: ReadonlySet<string> = new Set(
     POLICY_REGISTRY_ADDRESS,
     ACTIVATION_REGISTRY_ADDRESS,
     B20_FACTORY_ADDRESS,
-    ...BASE_STOCKS.flatMap((s) => [s.token, s.feed]),
+    ...BASE_STOCKS.flatMap((s) => (s.feed ? [s.token, s.feed] : [s.token])),
   ].map((a) => a.toLowerCase()),
 );
 

@@ -57,6 +57,8 @@ export const defaultBaseStockDeps: BaseStockDeps = {
     return { shares: rawToShares(raw, multiplierWad, decimals), multiplierWad };
   },
   async feedUsd(stock) {
+    // No feed on Base: priced from the listed share price alone (test network only).
+    if (!stock.feed) return null;
     const round = await readFeedRound(getBasePriceClient(), stock.feed);
     return feedPriceUsd(round, Math.floor(Date.now() / 1000));
   },

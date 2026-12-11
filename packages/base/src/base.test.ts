@@ -22,7 +22,7 @@ import {
   MAX_FEED_AGE_S,
   tokenPriceFromUnderlying,
 } from './prices';
-import { BASE_STOCKS, baseStock, tokenAddressFor } from './stocks';
+import { BASE_STOCKS, baseStock, baseStockOn, paysOn, tokenAddressFor } from './stocks';
 import { SEPOLIA_TOKENS } from './sepolia-tokens';
 
 const NOW = 1_800_000_000;
@@ -39,9 +39,25 @@ describe('test_base_stocks', () => {
   it('lists only valid, checksummed B20 token and feed addresses', () => {
     for (const s of BASE_STOCKS) {
       assert.ok(isAddress(s.token, { strict: true }), `${s.ticker} token checksum`);
-      assert.ok(isAddress(s.feed, { strict: true }), `${s.ticker} feed checksum`);
       assert.match(s.token.toLowerCase(), /^0xb2/, `${s.ticker} is a B20 precompile address`);
+      if (s.feed === null) continue;
+      assert.ok(isAddress(s.feed, { strict: true }), `${s.ticker} feed checksum`);
       assert.notEqual(s.token.toLowerCase(), s.feed.toLowerCase());
+    }
+  });
+
+  it('pays a stock without a Chainlink feed on the test network only', () => {
+    const mcd = baseStock('mcdonalds')!;
+    assert.equal(mcd.ticker, 'MCDc');
+    assert.equal(mcd.feed, null);
+    assert.equal(paysOn(mcd, 'sepolia'), true);
+    assert.equal(paysOn(mcd, 'mainnet'), false);
+    assert.equal(baseStockOn('MCDc', 'mainnet'), undefined);
+    assert.equal(baseStockOn('mcdonalds', 'sepolia')?.ticker, 'MCDc');
+    // Every stock with a feed is paid on both networks.
+    for (const s of BASE_STOCKS.filter((x) => x.feed)) {
+      assert.equal(paysOn(s, 'mainnet'), true, s.ticker);
+      assert.equal(paysOn(s, 'sepolia'), true, s.ticker);
     }
   });
 
@@ -87,7 +103,10 @@ describe('test_parse_base_address', () => {
     assert.equal(parseBaseAddress('0x0000000000000000000000000000000000000000'), null);
     assert.equal(parseBaseAddress('0x8453000000000000000000000000000000000002'), null);
     assert.equal(parseBaseAddress(BASE_STOCKS[0].token), null);
-    assert.equal(parseBaseAddress(BASE_STOCKS[0].feed), null);
+    for (const s of BASE_STOCKS) {
+      assert.equal(parseBaseAddress(s.token), null, s.ticker);
+      if (s.feed) assert.equal(parseBaseAddress(s.feed), null, s.ticker);
+    }
   });
 
   it('refuses anything that is not a 20-byte hex address', () => {

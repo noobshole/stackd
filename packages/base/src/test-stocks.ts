@@ -67,6 +67,7 @@ export interface TestStock {
 export const SEPOLIA_TEST_STOCKS: readonly TestStock[] = [
   { ticker: 'AMZNc', name: 'Stackd Test Amazon', symbol: 'tAMZN' },
   { ticker: 'AAPLc', name: 'Stackd Test Apple', symbol: 'tAAPL' },
+  { ticker: 'MCDc', name: "Stackd Test McDonald's", symbol: 'tMCD' },
 ];
 
 /** The same as Coinbase's stocks, so amounts round the way they will on mainnet. */

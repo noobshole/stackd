@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MAX_PCT_BACK } from '@stackd/solana';
 import { LegalSection, PageShell } from '@/components/layout/PageShell';
-import { BASE_BRAND_NAMES } from '@/lib/base-brands';
+import { BASE_BRAND_NAMES, BASE_TEST_BRAND_NAMES } from '@/lib/base-brands';
 
 /**
  * Plain-language terms describing what the code actually does: every limit
@@ -47,10 +47,10 @@ export default function TermsPage() {
         </p>
         <p>
           While Stackd tests Base payouts, they may run on Base Sepolia, Base&apos;s test network,
-          instead. The site then labels Base &quot;Testnet&quot;, and receipts are paid in Stackd
-          test tokens (such as tAMZN and tAAPL). Test tokens have no value, are not issued by
-          Coinbase and give no rights in any company. A receipt paid on the test network can
-          still be paid once on Solana.
+          instead. The site then labels Base &quot;Testnet&quot;. On the test network Stackd pays
+          receipts from {BASE_TEST_BRAND_NAMES}, in Stackd test tokens (such as tMCD, tAMZN and
+          tAAPL). Test tokens have no value, are not issued by Coinbase and give no rights in any
+          company. A receipt paid on the test network can still be paid once on Solana.
         </p>
         <p>
           Owner status, on Base: if your Base address still holds everything Stackd has paid it in
@@ -156,7 +156,9 @@ export default function TermsPage() {
             you are shown before claiming is an estimate. The price is checked against two
             sources: on Solana the on-chain market price, on Base a Chainlink price feed, each
             against the listed share price. Where they differ, the higher is used. If they differ
-            by too much to trust either, the payout waits and your receipt stays claimable.
+            by too much to trust either, the payout waits and your receipt stays claimable. On
+            Base&apos;s test network, a stock with no Chainlink feed on Base is priced from the listed
+            share price alone.
           </li>
         </ul>
         <p>

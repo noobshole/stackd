@@ -160,9 +160,14 @@ describe('ownerStatusFor', () => {
 });
 
 describe('ownerStocks', () => {
-  it('covers the Stackd brands with a Base stock', () => {
+  it('covers the Stackd brands with a Base stock paid on the network', () => {
     assert.deepEqual(
-      ownerStocks().map((s) => s.slug).sort(),
+      ownerStocks('sepolia').map((s) => s.slug),
+      ['mcdonalds', 'amazon', 'apple'],
+    );
+    // McDonald's has no Chainlink feed on Base, so mainnet doesn't pay it yet.
+    assert.deepEqual(
+      ownerStocks('mainnet').map((s) => s.slug),
       ['amazon', 'apple'],
     );
   });

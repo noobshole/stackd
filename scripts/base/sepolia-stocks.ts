@@ -5,7 +5,7 @@
  *   npm run base:sepolia-stocks -- --execute # creates them (spends test ETH)
  *
  * Real B20 Asset tokens from Base's B20 factory, named as Stackd test tokens
- * (tAMZN, tAAPL), with the Sepolia treasury as admin and minter and 1,000 of
+ * (tAMZN, tAAPL, tMCD), with the Sepolia treasury as admin and minter and 1,000 of
  * each minted to it. See packages/base/src/test-stocks.ts.
  *
  * Reads the Sepolia key from apps/api/.env.vercel-sepolia (npm run base:keys --

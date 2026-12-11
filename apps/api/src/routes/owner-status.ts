@@ -66,7 +66,7 @@ ownerStatusRouter.get('/owner-status', async (req: Request, res: Response) => {
 
   try {
     const deps = defaultOwnerDeps();
-    const brands = await Promise.all(ownerStocks().map((stock) => ownerStatusFor(wallet, stock, deps)));
+    const brands = await Promise.all(ownerStocks(deps.network).map((stock) => ownerStatusFor(wallet, stock, deps)));
     const body: OwnerStatusResponse = {
       network: deps.network,
       holdSeconds: deps.holdSeconds,

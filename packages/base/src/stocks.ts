@@ -1,14 +1,17 @@
 /**
  * Coinbase-issued tokenized stocks on Base that Stackd pays out. Browser-safe.
  *
- * Only stocks with a Chainlink feed on Base are listed: a payout needs a price
- * that does not come from a thin DEX pool. Each token is a B20 Asset precompile;
- * each feed reports the token's total-return value (underlying price × the
- * token's multiplier), 8 decimals, 24/5.
+ * A mainnet payout needs a price that does not come from a thin DEX pool, so
+ * mainnet pays only stocks with a Chainlink feed on Base. A stock without one
+ * (`feed: null`) is paid on Base Sepolia only, in a Stackd test token priced
+ * from the listed share price: see paysOn(). Each token is a B20 Asset
+ * precompile; each feed reports the token's total-return value (underlying
+ * price × the token's multiplier), 8 decimals, 24/5.
  *
  * Addresses are copied from docs.base.org ("List Tokenized Stocks", synced
- * 23 November 2026). `npm run base:check` reads symbol() at each address and
- * checks it against `ticker`, so a wrong copy shows up before any payout.
+ * 23 November 2026) and base.org/assets (MCDc, 11 December 2026).
+ * `npm run base:check` reads symbol() at each address and checks it against
+ * `ticker`, so a wrong copy shows up before any payout.
  *
  * Brand identity (receipt matching, email domains, cashback rate) lives in the
  * shared brand list. This table holds only what is specific to Base.
@@ -29,11 +32,22 @@ export interface BaseStock {
   underlying: string;
   /** B20 token on Base mainnet. Identify tokens by address, never by symbol. */
   token: Address;
-  /** Chainlink feed proxy on Base mainnet. A price oracle, not a token. */
-  feed: Address;
+  /**
+   * Chainlink feed proxy on Base mainnet. A price oracle, not a token. Null when
+   * Base has no feed for the stock: it is then paid on the test network only.
+   */
+  feed: Address | null;
 }
 
 export const BASE_STOCKS: readonly BaseStock[] = [
+  {
+    slug: 'mcdonalds',
+    ticker: 'MCDc',
+    company: "McDonald's Corporation",
+    underlying: 'MCD',
+    token: '0xb200000000000000000000d2f4cf2f7DEBB244BB',
+    feed: null,
+  },
   {
     slug: 'apple',
     ticker: 'AAPLc',
@@ -78,6 +92,21 @@ const BY_KEY: ReadonlyMap<string, BaseStock> = new Map(
 /** Look a stock up by brand slug or token ticker (case-insensitive). */
 export function baseStock(slugOrTicker: string): BaseStock | undefined {
   return BY_KEY.get(slugOrTicker.trim().toLowerCase());
+}
+
+/**
+ * Whether Stackd pays `stock` on `network`. Mainnet wants a Chainlink feed as
+ * well as the listed share price before it sends a real stock; the test network
+ * pays worthless test tokens and can price from the share price alone.
+ */
+export function paysOn(stock: BaseStock, network: BaseNetwork): boolean {
+  return network === 'sepolia' || stock.feed !== null;
+}
+
+/** baseStock(), limited to the stocks Stackd pays on `network`. */
+export function baseStockOn(slugOrTicker: string, network: BaseNetwork): BaseStock | undefined {
+  const stock = baseStock(slugOrTicker);
+  return stock && paysOn(stock, network) ? stock : undefined;
 }
 
 /**
