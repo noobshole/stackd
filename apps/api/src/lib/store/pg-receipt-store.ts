@@ -48,6 +48,7 @@ interface Row {
   status: ReceiptRecord['status'];
   tx_signature: string | null;
   pending_tx_hash: string | null;
+  xstock_in_flight: boolean;
   created_at: Date;
   confirmed_at: Date | null;
   image_sha256: string | null;
@@ -121,6 +122,23 @@ export class PgReceiptStore implements ReceiptStore {
     );
     if (rows[0].image) return 'image';
     return rows[0].fingerprint ? 'fingerprint' : null;
+  }
+
+  async findUnpaid(keys: { imageSha256?: string; fingerprints?: string[] }): Promise<ReceiptRecord | null> {
+    const fingerprints = keys.fingerprints ?? [];
+    if (!keys.imageSha256 && fingerprints.length === 0) return null;
+    const { rows } = await getPool().query<Row>(
+      `select * from stackd.receipts
+        where cluster = $1
+          and (image_sha256 = $2
+               or id in (select receipt_id from stackd.receipt_fingerprints
+                          where cluster = $1 and fingerprint = any($3::text[])))
+        limit 2`,
+      [this.cluster, keys.imageSha256 ?? null, fingerprints],
+    );
+    const row = rows.length === 1 ? rows[0] : undefined;
+    if (!row || row.tx_signature || row.pending_tx_hash || row.xstock_in_flight) return null;
+    return toRecord(row);
   }
 
   /**

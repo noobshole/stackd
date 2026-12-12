@@ -18,6 +18,8 @@
  * Order matters, cheapest refusal first:
  *   0. chain, wallet, eligibility          — free
  *   1. exact re-upload (file hash)        — free, before Claude
+ *      one that was verified but never paid is handed back to the wallet it
+ *      was saved for, here and at step 7 (lib/saved-receipt.ts)
  *      photos: file provenance (AI / editor tags) — free, before Claude
  *   2. wallet / IP / global limits        — before Claude, which costs money
  *   3. read the receipt
@@ -76,6 +78,7 @@ import {
   receiptFingerprint,
   sha256Hex,
 } from '../lib/receipt-checks.js';
+import { isSavedFor, savedEstimate } from '../lib/saved-receipt.js';
 import { getDemand } from '../lib/store/demand.js';
 import { getGuards, limits, type LimitKind } from '../lib/store/guards.js';
 import { receiptStoreFor } from '../lib/store/stores.js';
@@ -94,6 +97,10 @@ const MIN_CONFIDENCE = 0.7;
 const MAX_RECEIPT_USD = positiveNumberEnv('MAX_RECEIPT_USD', 1000);
 
 const DUPLICATE_REASON = 'This receipt has already been claimed.';
+
+/** Verified but not paid, for another wallet or on the other chain. It can only pay where it was saved. */
+const SAVED_ELSEWHERE_REASON =
+  'This receipt was already checked for a different wallet or network. To claim it, send it again with the ones you used first.';
 
 /**
  * The brands Stackd pays on Base `network`: those with a Base stock paid there.
@@ -357,7 +364,9 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
   // --- 1. Exact re-upload: refuse before spending a Claude call on it ------
   const imageSha256 = sha256Hex(req.file.buffer);
   if (await store.findDuplicate({ imageSha256 })) {
-    res.status(409).json(rejection(DUPLICATE_REASON));
+    await answerDuplicate(res, { imageSha256 }, chain, walletAddress, submittedAt, {
+      submissionsRemaining: await guards.walletRemaining(walletAddress),
+    });
     return;
   }
 
@@ -555,7 +564,7 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
     ]),
   ];
   if (await store.findDuplicate({ fingerprints })) {
-    res.status(409).json(rejection(DUPLICATE_REASON, { ...seen, ...fx }));
+    await answerDuplicate(res, { fingerprints }, chain, walletAddress, submittedAt, { ...seen, ...fx });
     return;
   }
 
@@ -679,6 +688,43 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
     ...fx,
   };
 
+  res.status(200).json(response);
+}
+
+/**
+ * A receipt seen before. If it was never paid, and this is the wallet and chain
+ * it was saved for, the answer is its saved estimate, ready to claim. Anything
+ * else is refused as a duplicate.
+ */
+async function answerDuplicate(
+  res: Response,
+  keys: { imageSha256?: string; fingerprints?: string[] },
+  chain: PayoutChain,
+  walletAddress: string,
+  submittedAt: Date,
+  seen: Partial<VerifyResponse>,
+): Promise<void> {
+  const saved = await receiptStoreFor(chain).findUnpaid(keys);
+  const estimate = saved ? savedEstimate(saved) : null;
+  if (!saved || !estimate) {
+    res.status(409).json(rejection(DUPLICATE_REASON, seen));
+    return;
+  }
+  if (!isSavedFor(saved, chain, walletAddress)) {
+    res.status(409).json(rejection(SAVED_ELSEWHERE_REASON, seen));
+    return;
+  }
+  // The same date window as any upload, so an estimate can't be kept for later.
+  const dated = checkReceiptDate(saved.receiptDate ?? '', submittedAt);
+  if (!dated.ok) {
+    res.status(200).json(rejection(dated.reason, seen));
+    return;
+  }
+  const response: VerifyResponse = {
+    ...estimate,
+    ...(seen.merchantName ? { merchantName: seen.merchantName } : {}),
+    ...(seen.submissionsRemaining != null ? { submissionsRemaining: seen.submissionsRemaining } : {}),
+  };
   res.status(200).json(response);
 }
 

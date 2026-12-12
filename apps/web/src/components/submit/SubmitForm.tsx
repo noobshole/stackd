@@ -123,6 +123,9 @@ export function SubmitForm() {
   }, [stage, phases.length]);
 
   const busy = stage === 'verifying';
+  // A payout under way belongs to the receipt on screen, so the receipt stays
+  // until the answer is back.
+  const locked = busy || claiming;
 
   // The chain can't change under a result: a verified receipt is claimable
   // only on the chain it was checked for.
@@ -159,12 +162,9 @@ export function SubmitForm() {
   }
 
   function acceptFile(next: File | null) {
-    setFileError(null);
-    setResult(null);
-    setRequestError(null);
-    setStage('idle');
-    if (!next) return;
+    if (!next || locked) return;
 
+    // A file we can't take leaves whatever is on screen as it was.
     if (!ACCEPTED.includes(next.type) && !isEmailFile(next)) {
       setFileError('Upload a JPG, PNG or PDF receipt, or the receipt email as an .eml file.');
       return;
@@ -173,6 +173,7 @@ export function SubmitForm() {
       setFileError('That file is over 4 MB. Try a photo instead of a full-resolution scan.');
       return;
     }
+    reset();
     setFile(next);
   }
 
@@ -292,7 +293,7 @@ export function SubmitForm() {
         <div className="space-y-4">
           {destination}
 
-          {/* On Base only two brands pay: say so before the upload, not after it. */}
+          {/* On Base only some brands pay: say so before the upload, not after it. */}
           {chain === 'base' && brandList}
 
           <section className="card p-5">
@@ -308,14 +309,14 @@ export function SubmitForm() {
             </p>
 
             <div
+              // Always cancelled, even while locked: otherwise the browser opens
+              // the dropped file in place of the page.
               onDragOver={(e) => {
-                if (busy) return;
                 e.preventDefault();
-                setDragging(true);
+                if (!locked) setDragging(true);
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={(e) => {
-                if (busy) return;
                 e.preventDefault();
                 setDragging(false);
                 acceptFile(e.dataTransfer.files?.[0] ?? null);
@@ -357,7 +358,7 @@ export function SubmitForm() {
                     <p className="num text-xs text-ink-subtle">
                       {((file?.size ?? 0) / 1024).toFixed(0)} KB
                     </p>
-                    {!busy && (
+                    {!locked && (
                       <button
                         type="button"
                         onClick={() => inputRef.current?.click()}
@@ -409,7 +410,12 @@ export function SubmitForm() {
               type="file"
               accept="image/jpeg,image/png,application/pdf,message/rfc822,.eml"
               className="sr-only"
-              onChange={(e) => acceptFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                const next = e.target.files?.[0] ?? null;
+                // Cleared, or picking the same file again would not count as a change.
+                e.target.value = '';
+                acceptFile(next);
+              }}
             />
 
             {fileError && <p className="mt-2.5 text-xs text-loss">{fileError}</p>}
@@ -747,7 +753,7 @@ function Result({
         </>
       )}
 
-      <button type="button" onClick={onReset} className="btn-ghost mt-2 w-full">
+      <button type="button" onClick={onReset} disabled={claiming} className="btn-ghost mt-2 w-full">
         Submit another
       </button>
       {remaining}

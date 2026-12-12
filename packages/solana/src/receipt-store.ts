@@ -113,6 +113,14 @@ export interface ReceiptStore {
   findDuplicate(keys: { imageSha256?: string; fingerprints?: string[] }): Promise<DuplicateKind | null>;
 
   /**
+   * The receipt these keys match, when nothing has been sent for it: not paid,
+   * no payout under way, none of unknown outcome. Null otherwise, and when the
+   * keys match more than one receipt. A snapshot: {@link claimLeg} still
+   * decides who may pay it.
+   */
+  findUnpaid(keys: { imageSha256?: string; fingerprints?: string[] }): Promise<ReceiptRecord | null>;
+
+  /**
    * Insert a receipt. Throws {@link DuplicateReceiptError} when its image or
    * any of its fingerprints already exists — the insert itself is the
    * race-safe check, so two simultaneous submissions of one receipt cannot
@@ -189,6 +197,18 @@ export class InMemoryReceiptStore implements ReceiptStore {
       if (fingerprintKeys(row).some((key) => wanted.has(key))) return 'fingerprint';
     }
     return null;
+  }
+
+  async findUnpaid(keys: { imageSha256?: string; fingerprints?: string[] }): Promise<ReceiptRecord | null> {
+    const wanted = new Set(keys.fingerprints ?? []);
+    const matches = [...this.rows.values()].filter(
+      (row) =>
+        (keys.imageSha256 != null && row.imageSha256 === keys.imageSha256) ||
+        fingerprintKeys(row).some((key) => wanted.has(key)),
+    );
+    const row = matches.length === 1 ? matches[0] : undefined;
+    if (!row || row.txSignature || row.pendingTxHash || this.inFlight.has(this.key(row.id, 'xstock'))) return null;
+    return row;
   }
 
   async create(
@@ -287,6 +307,7 @@ export function useReceiptStore(store: ReceiptStore): void {
 export const defaultReceiptStore: ReceiptStore = {
   get: (id) => activeStore.get(id),
   findDuplicate: (keys) => activeStore.findDuplicate(keys),
+  findUnpaid: (keys) => activeStore.findUnpaid(keys),
   create: (receipt) => activeStore.create(receipt),
   claimLeg: (id, leg) => activeStore.claimLeg(id, leg),
   releaseLeg: (id, leg) => activeStore.releaseLeg(id, leg),

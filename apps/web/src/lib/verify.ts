@@ -130,9 +130,7 @@ export async function verifyReceipt(
   try {
     res = await fetch(`${apiBase()}/verify-receipt`, { method: 'POST', body });
   } catch {
-    throw new Error(
-      'Could not reach the verification service. Is the API running on ' + apiBase() + '?',
-    );
+    throw new Error("Couldn't reach Stackd. Check your connection and try again.");
   }
 
   let parsed: unknown;
@@ -200,7 +198,9 @@ export async function confirmReceipt(receiptId: string): Promise<ConfirmResponse
       body: JSON.stringify({ receiptId }),
     });
   } catch {
-    throw new Error('Could not reach the payout service.');
+    throw new Error(
+      "Couldn't reach Stackd. Check your connection, then claim again. A receipt is never paid twice.",
+    );
   }
 
   const payload = (await res.json().catch(() => null)) as
