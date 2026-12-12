@@ -46,10 +46,9 @@ export default function LandingPage() {
               <p className="label-caps">Receipt cashback, paid in stock</p>
 
               {/* Fraunces 300 italic — the hero and the logo, nowhere else. */}
-              <h1 className="mt-4 font-display text-[2.6rem] font-light italic leading-[1.08] tracking-tight text-ink sm:text-[3.6rem]">
-                Send a receipt.
-                <br />
-                Get paid in the brand&apos;s stock.
+              <h1 className="mt-4 font-display text-[2.1rem] font-light italic leading-[1.08] tracking-tight text-ink sm:text-[3.2rem]">
+                <span className="block text-balance">Your receipt is stock</span>
+                <span className="block text-balance">you never knew you had.</span>
               </h1>
 
               <p className="mt-6 max-w-lg text-base leading-relaxed text-ink-muted">
@@ -167,7 +166,7 @@ export default function LandingPage() {
             hero every time the brand set changes — and it changes.
           */}
           <h2 className="mx-auto max-w-lg font-display text-[2rem] font-light italic leading-tight text-ink sm:text-[2.5rem]">
-            The receipts in your pocket are equity you never claimed.
+            Got a receipt in your pocket? See what it pays.
           </h2>
           <div className="mt-8">
             <Link href="/app/submit" className="btn-primary px-6 py-3">

@@ -14,12 +14,17 @@ import { BRANDS, type Brand } from '@stackd/solana';
  * Receipts print merchant names as "WAL-MART SUPERCENTER #2531" or
  * "STARBUCKS COFFEE  #04821", so punctuation and trailing store numbers have to
  * fall away before anything can be compared.
+ *
+ * Some tills drop the "s" of a possessive: a McDonald's in Jakarta prints
+ * "McDonald' Larangan Indah". The dangling apostrophe is put back to "'s", so
+ * that reads as McDonald's while "McDonald Plumbing" still matches nothing.
  */
 function tokenize(value: string): string[] {
   return value
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    .replace(/([a-z])['’‘`´](?=\s|$)/g, "$1's")
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
     .split(' ')

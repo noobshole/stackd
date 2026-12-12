@@ -125,7 +125,7 @@ export default function BrandPage() {
           <div className="card p-5">
             <p className="label-caps">Fraunces · logo and hero only</p>
             <p className="mt-3 font-display text-[1.75rem] font-light italic leading-tight text-ink">
-              Get paid in the brand&apos;s stock.
+              Your receipt is stock you never knew you had.
             </p>
             <p className="mt-3 text-xs leading-relaxed text-ink-muted">
               Italic only: 600 for the wordmark, 300 for the landing headline. Never for interface
