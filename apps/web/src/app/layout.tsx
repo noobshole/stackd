@@ -1,23 +1,26 @@
 import type { Metadata, Viewport } from 'next';
-import { Fraunces, Inter } from 'next/font/google';
+import localFont from 'next/font/local';
 import { Providers } from '@/components/providers';
 import './globals.css';
 
+// Kept in the repo (src/fonts), so a build doesn't depend on Google Fonts.
 // All UI text.
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600'],
+const inter = localFont({
+  src: '../fonts/inter-latin.woff2',
+  weight: '300 600',
+  style: 'normal',
   variable: '--font-inter',
   display: 'swap',
 });
 
 // Logo (600) and landing hero (300) only.
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['300', '600'],
-  style: ['italic'],
+const fraunces = localFont({
+  src: '../fonts/fraunces-italic-latin.woff2',
+  weight: '300 600',
+  style: 'italic',
   variable: '--font-fraunces',
   display: 'swap',
+  adjustFontFallback: 'Times New Roman',
 });
 
 export const metadata: Metadata = {
