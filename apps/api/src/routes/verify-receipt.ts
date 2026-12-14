@@ -50,7 +50,7 @@ import {
   type BaseNetwork,
   type BaseStock,
 } from '@stackd/base';
-import { BRANDS, type Brand } from '@stackd/solana';
+import { BRANDS, BRAND_BY_TICKER, type Brand } from '@stackd/solana';
 import { DuplicateReceiptError } from '@stackd/solana/server';
 import { checkBaseStock } from '../lib/base-stock.js';
 import { baseEnabled, parseChain, type PayoutChain } from '../lib/chains.js';
@@ -60,7 +60,13 @@ import {
   extractEmailReceipt,
   extractReceipt,
 } from '../lib/claude.js';
-import { checkEligibility, checkIssuerCountry, declaredYes, locationOf } from '../lib/eligibility.js';
+import {
+  checkEligibility,
+  checkIssuerCountry,
+  declaredYes,
+  locationOf,
+  type RequestLocation,
+} from '../lib/eligibility.js';
 import { emailIdentityKeys, isEmailUpload, verifyReceiptEmail } from '../lib/email-receipt.js';
 import { FxUnavailableError, UnsupportedCurrencyError, toUsd } from '../lib/fx.js';
 import { matchBrand } from '../lib/match-brand.js';
@@ -368,7 +374,7 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
   // --- 1. Exact re-upload: refuse before spending a Claude call on it ------
   const imageSha256 = sha256Hex(req.file.buffer);
   if (await store.findDuplicate({ imageSha256 })) {
-    await answerDuplicate(res, { imageSha256 }, chain, walletAddress, submittedAt, {
+    await answerDuplicate(res, { imageSha256 }, chain, walletAddress, location, submittedAt, {
       submissionsRemaining: await guards.walletRemaining(walletAddress),
     });
     return;
@@ -568,7 +574,7 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
     ]),
   ];
   if (await store.findDuplicate({ fingerprints })) {
-    await answerDuplicate(res, { fingerprints }, chain, walletAddress, submittedAt, { ...seen, ...fx });
+    await answerDuplicate(res, { fingerprints }, chain, walletAddress, location, submittedAt, { ...seen, ...fx });
     return;
   }
 
@@ -714,14 +720,16 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
 
 /**
  * A receipt seen before. If it was never paid, and this is the wallet and chain
- * it was saved for, the answer is its saved estimate, ready to claim. Anything
- * else is refused as a duplicate.
+ * it was saved for, the answer is its saved estimate, ready to claim unless the
+ * share's issuer doesn't offer it where the user is now. Anything else is
+ * refused as a duplicate.
  */
 async function answerDuplicate(
   res: Response,
   keys: { imageSha256?: string; fingerprints?: string[] },
   chain: PayoutChain,
   walletAddress: string,
+  location: RequestLocation,
   submittedAt: Date,
   seen: Partial<VerifyResponse>,
 ): Promise<void> {
@@ -746,6 +754,16 @@ async function answerDuplicate(
     ...(seen.merchantName ? { merchantName: seen.merchantName } : {}),
     ...(seen.submissionsRemaining != null ? { submissionsRemaining: seen.submissionsRemaining } : {}),
   };
+  const brand = chain === 'solana' ? BRAND_BY_TICKER[saved.brandTicker] : undefined;
+  if (brand) {
+    const here = checkIssuerCountry({ ...location, issuer: brand.issuer, ticker: brand.ticker });
+    if (!here.ok) {
+      // Still saved: without an id here it can't be claimed from this country.
+      const { receiptId: _saved, ...worth } = response;
+      res.status(200).json(rejection(here.reason, { ...worth, flagged: true, reason: here.reason, regionBlocked: true }));
+      return;
+    }
+  }
   res.status(200).json(response);
 }
 

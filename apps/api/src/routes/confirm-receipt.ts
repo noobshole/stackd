@@ -95,9 +95,10 @@ async function handleConfirm(req: Request, res: Response): Promise<void> {
   }
 
   // The country is checked again here: a receipt can be verified in one place
-  // and claimed in another. It stays saved, and nothing is sent.
+  // and claimed in another. It stays saved, and nothing is sent. One already
+  // paid skips this: the answer is its transaction, wherever the user is now.
   const here = checkIssuerCountry({ ...locationOf(req.headers), issuer: brand.issuer, ticker: brand.ticker });
-  if (!here.ok) {
+  if (!here.ok && !receipt.txSignature) {
     res.status(403).json({ error: here.reason });
     return;
   }

@@ -39,10 +39,17 @@ export const SANCTIONED_REGIONS: ReadonlySet<string> = new Set([
   'UA-09', // Luhansk
 ]);
 
-/** The EU, plus Iceland, Liechtenstein and Norway. */
+/** Australia and its external territories, which have codes of their own. */
+const AUSTRALIA = ['AU', 'CC', 'CX', 'NF'];
+
+/**
+ * The EU, plus Iceland, Liechtenstein and Norway. The last line is the parts of
+ * them with codes of their own, such as Réunion and Åland.
+ */
 const EEA_COUNTRIES = [
   'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE',
   'IS', 'IT', 'LI', 'LT', 'LU', 'LV', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
+  'AX', 'GF', 'GP', 'MF', 'MQ', 'RE', 'SJ', 'YT',
 ];
 
 /**
@@ -60,11 +67,22 @@ const EEA_COUNTRIES = [
 export const ISSUER_EXCLUDED: Readonly<Record<Issuer, ReadonlySet<string>>> = {
   'Backed Finance': new Set([
     ...US_COUNTRIES,
-    'GB', 'CA', 'AU',
+    ...AUSTRALIA,
+    'GB', 'CA',
     'AF', 'BY', 'CD', 'CF', 'ET', 'HT', 'IQ', 'LB', 'LY', 'ML', 'MM', 'MZ', 'NG', 'NI', 'PH',
     'RU', 'SD', 'SO', 'SS', 'VE', 'YE', 'ZW',
   ]),
   'Backpack Securities': new Set([...US_COUNTRIES, 'GB', 'AE', 'JP', 'CA', 'NZ', ...EEA_COUNTRIES]),
+};
+
+/**
+ * Backed also excludes the occupied regions of Ukraine. Those under sanctions
+ * are refused for every payout (SANCTIONED_REGIONS). Zaporizhzhia and Kherson
+ * are partly occupied, and the location says no more than the region, so for
+ * Backed's shares the whole of each is excluded.
+ */
+const ISSUER_EXCLUDED_REGIONS: Readonly<Partial<Record<Issuer, ReadonlySet<string>>>> = {
+  'Backed Finance': new Set(['UA-23', 'UA-65']),
 };
 
 /** Where a request comes from. */
@@ -140,7 +158,10 @@ export function checkIssuerCountry(
   const sanctions = checkEligibility({ chain: 'solana', country, region, onVercel, declaredNotUsPerson: false });
   if (!sanctions.ok) return sanctions;
   if (!country) return onVercel ? { ok: false, reason: NO_COUNTRY_SOLANA_REASON } : { ok: true };
-  if (ISSUER_EXCLUDED[issuer].has(country)) return { ok: false, reason: issuerReason(issuer, ticker) };
+  const regionExcluded = Boolean(region && ISSUER_EXCLUDED_REGIONS[issuer]?.has(`${country}-${region}`));
+  if (regionExcluded || ISSUER_EXCLUDED[issuer].has(country)) {
+    return { ok: false, reason: issuerReason(issuer, ticker) };
+  }
   return { ok: true };
 }
 

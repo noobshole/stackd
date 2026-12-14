@@ -132,6 +132,18 @@ describe('test_issuer_countries', () => {
     }
   });
 
+  it('covers the parts of excluded countries that have their own code', () => {
+    for (const country of ['RE', 'GP', 'AX', 'SJ']) assert.notEqual(at(BACKPACK, country), null, country);
+    for (const country of ['CX', 'CC', 'NF']) assert.notEqual(at(BACKED, country), null, country);
+  });
+
+  it('excludes the partly occupied regions of Ukraine for Backed only', () => {
+    for (const region of ['23', '65']) {
+      assert.equal(at(BACKED, 'UA', { region }), issuerReason(BACKED, 'TKR'), region);
+      assert.equal(at(BACKPACK, 'UA', { region }), null, region);
+    }
+  });
+
   it('refuses sanctioned places at the claim too', () => {
     assert.equal(at(BACKED, 'IR'), SANCTIONED_REASON);
     assert.equal(at(BACKPACK, 'UA', { region: '43' }), SANCTIONED_REASON);
