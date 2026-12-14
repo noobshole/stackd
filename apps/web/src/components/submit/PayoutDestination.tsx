@@ -57,7 +57,12 @@ export function PayoutDestination({
 
       {chain === 'solana' && (
         <p className="mt-3 text-xs leading-relaxed text-ink-muted">
-          Shares go to the Solana wallet you connect at the top of the page.
+          Shares go to the Solana wallet you connect at the top of the page. Some countries are
+          excluded by the companies that issue them. See the{' '}
+          <Link href="/terms" className="text-primary hover:underline">
+            terms
+          </Link>
+          .
         </p>
       )}
 

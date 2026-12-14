@@ -45,6 +45,11 @@ export interface VerifyResponse {
   paused?: boolean;
   /** With paused: the last day (YYYY-MM-DD) the receipt still fits the date window. */
   resendBy?: string;
+  /**
+   * The receipt verified, but the share's issuer doesn't offer it in the
+   * sender's country. Flagged and unclaimable, with the reward fields filled.
+   */
+  regionBlocked?: boolean;
 }
 
 export function apiBase(): string {

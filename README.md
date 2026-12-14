@@ -52,7 +52,7 @@ On Solana:
 | Apple | `AAPLx` | Backed Finance | 1% |
 
 A brand is listed only when its token has live DEX liquidity, so every reward on
-the list can be paid.
+the list can be paid. Payouts follow each issuer's own list of excluded countries.
 
 ## Stackd on Base
 

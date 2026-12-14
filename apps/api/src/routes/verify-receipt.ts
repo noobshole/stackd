@@ -60,7 +60,7 @@ import {
   extractEmailReceipt,
   extractReceipt,
 } from '../lib/claude.js';
-import { checkEligibility, countryFrom, declaredYes, regionFrom } from '../lib/eligibility.js';
+import { checkEligibility, checkIssuerCountry, declaredYes, locationOf } from '../lib/eligibility.js';
 import { emailIdentityKeys, isEmailUpload, verifyReceiptEmail } from '../lib/email-receipt.js';
 import { FxUnavailableError, UnsupportedCurrencyError, toUsd } from '../lib/fx.js';
 import { matchBrand } from '../lib/match-brand.js';
@@ -174,6 +174,11 @@ interface VerifyResponse {
   paused?: boolean;
   /** With paused: the last day, YYYY-MM-DD, this receipt still fits the date window. */
   resendBy?: string;
+  /**
+   * The receipt verified, but the share's issuer doesn't offer it in the
+   * sender's country. Like paused: flagged, no receiptId, reward fields filled.
+   */
+  regionBlocked?: boolean;
 }
 
 /**
@@ -340,12 +345,11 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  const location = locationOf(req.headers);
   const eligibility = checkEligibility({
+    ...location,
     chain,
-    country: countryFrom(req.headers['x-vercel-ip-country']),
-    region: regionFrom(req.headers['x-vercel-ip-country-region']),
     declaredNotUsPerson: declaredYes(req.body?.notUsPerson),
-    onVercel: Boolean(process.env.VERCEL),
   });
   if (!eligibility.ok) {
     res.status(403).json(rejection(eligibility.reason));
@@ -580,6 +584,33 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
   const ownerFields =
     rate.ownerUsd > 0 ? { ownerPct: match.brand.pctBack + OWNER_BONUS_POINTS, ownerUsd: rate.ownerUsd } : {};
 
+  /** What a verified receipt is worth, for an answer that can't be claimed. */
+  const worth = {
+    ...seen,
+    ...fx,
+    chain,
+    brand: match.brand.name,
+    ticker: payoutTicker,
+    amountUsd,
+    pctBack: match.brand.pctBack,
+    cashbackUsd,
+    ...ownerFields,
+    ...(capped ? { eligibleUsd, digitalCapUsd: MAX_DIGITAL_RECEIPT_USD } : {}),
+    ...(reading.verifiedBy ? { verifiedBy: reading.verifiedBy } : {}),
+  };
+
+  // --- 7a. Country: does the issuer offer this share where the user is? ----
+  // Solana only; Base's own rule ran in step 0. Nothing is stored. Unlike an
+  // empty treasury this is not ours to fix, and sending it again won't help,
+  // so the attempt still counts.
+  if (!baseTarget) {
+    const here = checkIssuerCountry({ ...location, issuer: match.brand.issuer, ticker: payoutTicker });
+    if (!here.ok) {
+      res.status(200).json(rejection(here.reason, { ...worth, regionBlocked: true }));
+      return;
+    }
+  }
+
   // --- 7b. Stock: can the treasury actually pay this brand? ---------------
   // Payouts send xStocks the treasury holds; nothing buys them on demand. An
   // out-of-stock brand is our shortfall, not the user's, so their attempt is
@@ -608,19 +639,9 @@ async function handleVerify(req: Request, res: Response): Promise<void> {
         `Payouts in ${payoutLabel} are paused while we restock. Your receipt wasn't ` +
           'used up — send it again once they reopen.',
         {
-          ...seen,
-          ...fx,
-          chain,
+          ...worth,
           paused: true,
           resendBy: lastDayInWindow(dated.date),
-          brand: match.brand.name,
-          ticker: payoutTicker,
-          amountUsd,
-          pctBack: match.brand.pctBack,
-          cashbackUsd,
-          ...ownerFields,
-          ...(capped ? { eligibleUsd, digitalCapUsd: MAX_DIGITAL_RECEIPT_USD } : {}),
-          ...(reading.verifiedBy ? { verifiedBy: reading.verifiedBy } : {}),
           submissionsRemaining: await guards.walletRemaining(walletAddress),
         },
       ),

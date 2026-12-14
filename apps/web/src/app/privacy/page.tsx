@@ -13,7 +13,8 @@ import { LegalSection, PageShell } from '@/components/layout/PageShell';
  *   - a SHA-256 of the image and a fingerprint of its printed details are
  *     stored, which is what makes duplicates detectable without keeping photos
  *   - IP + wallet + timestamp rows live in stackd.submission_attempts and are
- *     deleted after 25 hours (PgGuards.tryAttempt cleanup)
+ *     deleted once they are 25 hours old, by the next submission or the
+ *     scheduled uptime check, whichever comes first (purgeOldAttempts)
  *   - usage is counted in aggregate only: scripts/mainnet/check.ts reports
  *     totals and a repeat rate, and never prints an address
  *   - a receipt that verifies for a brand whose payouts are paused is not
@@ -37,7 +38,7 @@ import { LegalSection, PageShell } from '@/components/layout/PageShell';
  * If any of that changes, this page has to change with it.
  */
 
-const UPDATED = '2026-12-11';
+const UPDATED = '2026-12-14';
 const CONTACT = 'https://github.com/noobshole/stackd/issues';
 
 export const metadata: Metadata = {
@@ -93,9 +94,11 @@ export default function PrivacyPage() {
           <li>
             <strong className="font-medium text-ink">Your approximate location:</strong> the
             country and region our host, Vercel, works out from your IP address. We check it on each
-            submission, because Stackd can&apos;t pay out in countries and regions under US
-            sanctions, or on Base in the US, and{' '}
-            <strong className="font-medium text-ink">we do not store it</strong>.
+            submission and claim, because Stackd can&apos;t pay out in countries and regions under
+            US sanctions, on Base in the US, or where a share&apos;s issuer doesn&apos;t offer it,
+            and{' '}
+            <strong className="font-medium text-ink">we do not store it</strong>. A receipt we
+            can&apos;t pay because of where you are is not stored either.
           </li>
           <li>
             <strong className="font-medium text-ink">If you&apos;re paid on Base,</strong> your
@@ -204,7 +207,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong className="font-medium text-ink">IP addresses</strong> are deleted
-            automatically about a day after the submission.
+            automatically, usually within two days of the submission.
           </li>
           <li>
             <strong className="font-medium text-ink">Your location</strong>, and on Base your

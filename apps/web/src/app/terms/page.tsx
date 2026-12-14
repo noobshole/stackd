@@ -15,7 +15,7 @@ import { BASE_BRAND_NAMES, BASE_TEST_BRAND_NAMES } from '@/lib/base-brands';
  * rather than guessed at.
  */
 
-const UPDATED = '2026-12-12';
+const UPDATED = '2026-12-14';
 const CONTACT = 'https://github.com/noobshole/stackd/issues';
 
 export const metadata: Metadata = {
@@ -90,9 +90,37 @@ export default function TermsPage() {
           wallet and submit only your own receipts.
         </p>
         <p>
-          Stackd doesn&apos;t pay out in some countries and regions, including those under
-          comprehensive US sanctions, and refuses receipts sent from them, judged by the location
-          of your IP address.
+          Stackd doesn&apos;t pay out in countries and regions under comprehensive US sanctions, and
+          refuses receipts sent from them, judged by the location of your IP address.
+        </p>
+        <p>
+          On Solana, Stackd also follows each issuer&apos;s own list of excluded countries, judged
+          the same way when you send a receipt and again when you claim:
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong className="font-medium text-ink">Backed Finance</strong> shares (the xStocks,
+            such as MCDx) aren&apos;t paid out in the US, the UK, Canada, Australia or the countries
+            on{' '}
+            <a
+              href="https://assets.backed.fi/legal-documentation/restricted-countries"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline"
+            >
+              Backed&apos;s restricted list
+            </a>
+            .
+          </li>
+          <li>
+            <strong className="font-medium text-ink">Backpack Securities</strong> shares (such as
+            NKE) aren&apos;t paid out in the US, the UK, Canada, Japan, New Zealand, the United Arab
+            Emirates or the European Economic Area.
+          </li>
+        </ul>
+        <p>
+          A receipt sent from one of these countries is still checked, and you&apos;re shown what it
+          would earn, but it isn&apos;t claimable and nothing is held or owed for it.
         </p>
         <p>
           Payouts on Base are not available to US persons. To be paid on Base you must confirm

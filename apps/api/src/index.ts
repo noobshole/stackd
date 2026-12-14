@@ -12,7 +12,7 @@ import { ownerStatusRouter } from './routes/owner-status.js';
 import { MAINNET_MIN_HOLD_SECONDS, ownerHoldSeconds } from './lib/owner.js';
 import { claudeConfigured, RECEIPT_MODEL, VIA_OPENROUTER } from './lib/claude.js';
 import { getPool, hasDatabase } from './lib/store/db.js';
-import { getGuards, limits } from './lib/store/guards.js';
+import { getGuards, limits, purgeOldAttempts } from './lib/store/guards.js';
 import { PgReceiptStore } from './lib/store/pg-receipt-store.js';
 
 // Both throw on a mistyped value, which is the point: fail at boot.
@@ -85,7 +85,7 @@ app.get('/health', (_req, res) => {
  * this, which also keeps a free-tier database from being paused for
  * inactivity. /health stays a liveness check, so a database outage can never
  * block a deploy. The result is cached for a minute, so hammering this route
- * costs one query a minute at most.
+ * costs two queries a minute at most: the check, and clearing out old attempts.
  */
 let dbCheck = { at: 0, ok: false };
 app.get('/health/ready', async (_req, res) => {
@@ -98,6 +98,8 @@ app.get('/health/ready', async (_req, res) => {
     try {
       await getPool().query('select 1 from stackd.receipts limit 1');
       dbCheck = { at: Date.now(), ok: true };
+      // Housekeeping: a failure here doesn't make the API unready.
+      await purgeOldAttempts().catch((error) => console.error('[stackd-api] purge failed:', error));
     } catch {
       dbCheck = { at: Date.now(), ok: false };
     }

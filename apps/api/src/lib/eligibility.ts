@@ -6,14 +6,20 @@
  *                 are not offered to them. Checked twice, by the country of the
  *                 request's IP and by the user's own declaration, since an IP
  *                 alone says nothing about who the person is.
+ *   Solana      — no payouts where the share's issuer doesn't offer it
+ *                 (ISSUER_EXCLUDED). The receipt is still checked and its
+ *                 reward shown; only the payout is refused, at verification
+ *                 and again at the claim.
  *
  * The country comes from Vercel's x-vercel-ip-country header, and the region
  * from x-vercel-ip-country-region (the part of the ISO 3166-2 code after the
  * dash). Off Vercel there is no header: local runs pass the country check, and
  * on Vercel a Base request without one is refused rather than guessed at.
- * Runs before the rate limits and the Claude call, because it costs nothing.
+ * The chain rules run before the rate limits and the Claude call, because they
+ * cost nothing. The issuer's can't: they depend on the brand the receipt names.
  */
 
+import type { Issuer } from '@stackd/solana';
 import type { PayoutChain } from './chains.js';
 
 /** The United States and its inhabited territories. */
@@ -33,16 +39,48 @@ export const SANCTIONED_REGIONS: ReadonlySet<string> = new Set([
   'UA-09', // Luhansk
 ]);
 
-export interface EligibilityInput {
-  chain: PayoutChain;
+/** The EU, plus Iceland, Liechtenstein and Norway. */
+const EEA_COUNTRIES = [
+  'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE',
+  'IS', 'IT', 'LI', 'LT', 'LU', 'LV', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
+];
+
+/**
+ * Where each issuer of Solana shares doesn't offer them, from its own pages,
+ * read on 14 December 2026. Re-read them before adding a brand or an issuer.
+ *
+ *   Backed Finance (xStocks)
+ *     https://xstocks.fi (US, UK, Canada, Australia)
+ *     https://assets.backed.fi/legal-documentation/restricted-countries
+ *   Backpack Securities
+ *     https://support.backpack.exchange/backpack-securities/eligibility-and-access
+ *     and the exchange's Supported Regions page, which it also follows. It "isn't
+ *     offered on Backpack EU", read here as the whole EEA.
+ */
+export const ISSUER_EXCLUDED: Readonly<Record<Issuer, ReadonlySet<string>>> = {
+  'Backed Finance': new Set([
+    ...US_COUNTRIES,
+    'GB', 'CA', 'AU',
+    'AF', 'BY', 'CD', 'CF', 'ET', 'HT', 'IQ', 'LB', 'LY', 'ML', 'MM', 'MZ', 'NG', 'NI', 'PH',
+    'RU', 'SD', 'SO', 'SS', 'VE', 'YE', 'ZW',
+  ]),
+  'Backpack Securities': new Set([...US_COUNTRIES, 'GB', 'AE', 'JP', 'CA', 'NZ', ...EEA_COUNTRIES]),
+};
+
+/** Where a request comes from. */
+export interface RequestLocation {
   /** ISO 3166-1 alpha-2, or null when no header was sent. */
   country: string | null;
   /** The region part of ISO 3166-2 (e.g. "43"), or null. */
   region: string | null;
-  /** The user confirmed they are not a US person. Required for Base only. */
-  declaredNotUsPerson: boolean;
   /** True when serving on Vercel, where the country header is always set. */
   onVercel: boolean;
+}
+
+export interface EligibilityInput extends RequestLocation {
+  chain: PayoutChain;
+  /** The user confirmed they are not a US person. Required for Base only. */
+  declaredNotUsPerson: boolean;
 }
 
 export type Eligibility = { ok: true } | { ok: false; reason: string };
@@ -55,6 +93,10 @@ export const DECLARATION_REASON =
   "To be paid on Base, confirm you're not a US person. Coinbase's tokenized stocks aren't offered to US persons.";
 export const NO_COUNTRY_REASON =
   "We couldn't tell which country you're in, so we can't pay out on Base. Try again, or choose Solana.";
+export const NO_COUNTRY_SOLANA_REASON =
+  "We couldn't tell which country you're in, so we can't pay this receipt out. Try again later.";
+export const issuerReason = (issuer: Issuer, ticker: string): string =>
+  `${ticker} can't be paid out in your country. Its issuer, ${issuer}, doesn't offer it there.`;
 
 /** Normalised country code from the header, or null. */
 export function countryFrom(header: unknown): string | null {
@@ -84,6 +126,31 @@ export function checkEligibility(input: EligibilityInput): Eligibility {
   if (country && US_COUNTRIES.has(country)) return { ok: false, reason: US_REASON };
   if (!input.declaredNotUsPerson) return { ok: false, reason: DECLARATION_REASON };
   return { ok: true };
+}
+
+/**
+ * Can a Solana share be paid to someone here? Sanctions first, as for every
+ * payout, then its issuer's own list. An unknown country on Vercel is refused
+ * rather than guessed at.
+ */
+export function checkIssuerCountry(
+  input: RequestLocation & { issuer: Issuer; ticker: string },
+): Eligibility {
+  const { country, region, onVercel, issuer, ticker } = input;
+  const sanctions = checkEligibility({ chain: 'solana', country, region, onVercel, declaredNotUsPerson: false });
+  if (!sanctions.ok) return sanctions;
+  if (!country) return onVercel ? { ok: false, reason: NO_COUNTRY_SOLANA_REASON } : { ok: true };
+  if (ISSUER_EXCLUDED[issuer].has(country)) return { ok: false, reason: issuerReason(issuer, ticker) };
+  return { ok: true };
+}
+
+/** The request's location, from the headers Vercel sets and a client cannot. */
+export function locationOf(headers: Readonly<Record<string, unknown>>): RequestLocation {
+  return {
+    country: countryFrom(headers['x-vercel-ip-country']),
+    region: regionFrom(headers['x-vercel-ip-country-region']),
+    onVercel: Boolean(process.env.VERCEL),
+  };
 }
 
 /** A multipart form field is a string: only an explicit yes counts. */

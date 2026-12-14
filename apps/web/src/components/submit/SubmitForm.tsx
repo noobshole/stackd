@@ -589,7 +589,9 @@ function Result({
         <Row label={cashbackLabel(result)} value={formatUsd(result.cashbackUsd)} muted />
         <div className="border-t border-line pt-2.5">
           <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-ink-muted">{token} to you</dt>
+            <dt className="text-ink-muted">
+              {result.regionBlocked ? `${token} it would earn` : `${token} to you`}
+            </dt>
             <dd className="text-base font-medium text-ink">
               {chain === 'base'
                 ? `${formatUsd(result.cashbackUsd)} worth`
@@ -635,6 +637,24 @@ function Result({
       {result.submissionsRemaining} of 3 submissions left today
     </p>
   );
+
+  if (result.regionBlocked) {
+    return (
+      <>
+        {header}
+        {breakdown}
+
+        <p className="mt-4 rounded-lg bg-sunken px-3 py-2.5 text-2xs leading-relaxed text-ink-muted">
+          {result.reason}
+        </p>
+
+        <button type="button" onClick={onReset} className="btn-ghost mt-5 w-full">
+          Try another receipt
+        </button>
+        {remaining}
+      </>
+    );
+  }
 
   if (result.paused) {
     return (

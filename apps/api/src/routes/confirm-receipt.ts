@@ -31,6 +31,7 @@ import {
 import { BRAND_BY_TICKER, mintFor } from '@stackd/solana';
 import { underlyingUsd } from '../lib/base-stock.js';
 import type { PayoutChain } from '../lib/chains.js';
+import { checkIssuerCountry, locationOf } from '../lib/eligibility.js';
 import { getGuards } from '../lib/store/guards.js';
 import { baseSendLock } from '../lib/store/send-lock.js';
 import { receiptStoreFor } from '../lib/store/stores.js';
@@ -90,6 +91,14 @@ async function handleConfirm(req: Request, res: Response): Promise<void> {
   const brand = BRAND_BY_TICKER[receipt.brandTicker];
   if (!brand) {
     res.status(422).json({ error: `Receipt references unknown brand ${receipt.brandTicker}.` });
+    return;
+  }
+
+  // The country is checked again here: a receipt can be verified in one place
+  // and claimed in another. It stays saved, and nothing is sent.
+  const here = checkIssuerCountry({ ...locationOf(req.headers), issuer: brand.issuer, ticker: brand.ticker });
+  if (!here.ok) {
+    res.status(403).json({ error: here.reason });
     return;
   }
 

@@ -71,6 +71,15 @@ export interface BudgetStatus {
 
 export type ChainBudget = PayoutBudget & { status(): Promise<BudgetStatus> };
 
+/**
+ * Delete attempts older than the 24-hour window, and with them the IP addresses
+ * they hold. Each new attempt does this, and so does the scheduled uptime check
+ * (/health/ready): otherwise the last attempt before a quiet spell would stay.
+ */
+export async function purgeOldAttempts(): Promise<void> {
+  await getPool().query(`delete from stackd.submission_attempts where at < now() - interval '25 hours'`);
+}
+
 export interface Guards {
   readonly backend: 'postgres' | 'memory';
   tryAttempt(wallet: string, ip: string): Promise<AttemptDecision>;
@@ -238,9 +247,7 @@ export class PgGuards implements Guards {
     }
 
     // Opportunistic cleanup keeps the table to one day of rows.
-    void pool
-      .query(`delete from stackd.submission_attempts where at < now() - interval '25 hours'`)
-      .catch(() => undefined);
+    void purgeOldAttempts().catch(() => undefined);
 
     return { allowed: true, token, limit: null, retryAfterMs: null };
   }
